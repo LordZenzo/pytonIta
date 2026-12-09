@@ -94,6 +94,13 @@ definisci crea_widget_di_progetto(c, genitore, cartella, form=Nessuno, nascondi=
         altrimenti_se t == "Etichetta":
             w = tk.Label(genitore, text=v["testo"], justify={"sinistra": "left", "centro": "center", "destra": "right"}[v["allineamento"]],
                          anchor=v["ancora"], **colori_)
+        altrimenti_se t == "CampoTesto" e v.get("frecce"):
+            minimo_, massimo_, passo_, decimali_ = form_modello.limiti_frecce(v)
+            w = tk.Spinbox(genitore, from_=minimo_, to=massimo_, increment=passo_, **({"format": "%." + tipo_testo(decimali_) + "f"} se decimali_ altrimenti {}))
+            w.delete(0, "end")
+            w.insert(0, v.get("testo", ""))
+            se v.get("sfondo"):
+                w.configure(background=v["sfondo"])
         altrimenti_se t == "CampoTesto":
             w = tk.Entry(genitore, show="*" se v.get("nascondi") altrimenti "")
             w.insert(0, v.get("testo", ""))
@@ -1980,7 +1987,7 @@ classe Progettista(tk.Frame):
             se non se_stesso.winfo_exists() o non se_stesso.winfo_ismapped():
                 ritorna
             f = se_stesso.focus_get()
-            se f è non Nessuno e f.winfo_class() non in ("Entry", "Text", "TEntry", "TCombobox", "Listbox"):
+            se f è non Nessuno e f.winfo_class() non in ("Entry", "Spinbox", "Text", "TEntry", "TCombobox", "Listbox"):
                 se_stesso.elimina_selezionati()
         eccetto (tk.TclError, KeyError):
             passa
@@ -2289,6 +2296,10 @@ classe Progettista(tk.Frame):
                 continua
             se e_contenitore(c.tipo) e chiave in form_modello.PROPRIETA_LAYOUT_DIPENDENTI e (c.valori.get("layout") non in ("griglia", "riga", "colonna") o (chiave in ("colonne", "righe") e c.valori.get("layout") != "griglia")):
                 continua
+            se c.tipo == "CampoTesto" e chiave in form_modello.PROPRIETA_FRECCE e non c.valori.get("frecce"):
+                continua
+            se c.tipo == "CampoTesto" e chiave == "nascondi" e c.valori.get("frecce"):
+                continua
             aggiungi_riga(descrizione, lambda p, k=chiave, t=tipo_: se_stesso._editor_valore(p, c, k, t))
 
     definisci _entry(se_stesso, genitore, valore, alla_conferma, larghezza=8):
@@ -2361,6 +2372,15 @@ classe Progettista(tk.Frame):
                 ritorna 1, grande
             se chiave == "valore":
                 ritorna 0, max(1, v.get("massimo", 100))
+        se c.tipo == "CampoTesto":
+            se chiave == "minimo":
+                ritorna -grande, v.get("massimo", grande)
+            se chiave == "massimo":
+                ritorna v.get("minimo", -grande), grande
+            se chiave == "passo":
+                ritorna 0.000001, grande
+            se chiave == "decimali":
+                ritorna 0, 8
         se c.tipo == "Riquadro" e chiave == "bordo":
             ritorna 0, 20
         se e_contenitore(c.tipo) e chiave in ("margine", "spazio"):
@@ -2848,6 +2868,8 @@ classe Progettista(tk.Frame):
         c.valori[chiave] = valore
         se_stesso._aggiorna_widget(c)
         se_stesso._registra()
+        se chiave == "frecce" e c.tipo == "CampoTesto":
+            se_stesso.after_idle(se_stesso._riempi_ispettore)          # minimo, massimo, passo e decimali compaiono solo con le frecce
 
     definisci imposta_proprieta(se_stesso, nome, chiave, valore):
         """Per l'AI e per il codice: cambia una proprietà di un componente."""

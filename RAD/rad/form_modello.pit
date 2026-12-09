@@ -36,6 +36,11 @@ TIPI = {
     "CampoTesto": dict(classe_tk="CampoTesto", modulo="tk", larghezza=160, altezza=26, icona="▁",
                        proprieta={"testo": ("testo", "", "Testo iniziale"),
                                   "nascondi": ("si_no", Falso, "Nascondi (password)"),
+                                  "frecce": ("si_no", Falso, "Numero con frecce su/giù"),
+                                  "minimo": ("numero", 0, "Minimo (frecce)"),
+                                  "massimo": ("numero", 100, "Massimo (frecce)"),
+                                  "passo": ("numero", 1, "Passo (frecce)"),
+                                  "decimali": ("numero", 0, "Cifre decimali (frecce)"),
                                   "al_invio": ("evento", "", "Evento: Invio")}),
     "AreaTesto": dict(classe_tk="AreaTesto", modulo="tk", larghezza=240, altezza=120, icona="¶",
                       proprieta={"testo": ("testo", "", "Testo iniziale"),
@@ -156,6 +161,26 @@ PROPRIETA_LAYOUT = {"layout": ("scelta:libero,griglia,riga,colonna", "libero", "
                     "margine": ("numero", 10, "Margine interno"),
                     "spazio": ("numero", 6, "Spazio tra le celle")}
 PROPRIETA_LAYOUT_DIPENDENTI = ("colonne", "righe", "margine", "spazio")      # compaiono solo con il layout a griglia
+PROPRIETA_FRECCE = ("minimo", "massimo", "passo", "decimali")                # compaiono solo se il campo di testo ha le frecce su/giù
+
+
+definisci _num(valore, predefinito):
+    prova:
+        n = float(valore)
+    eccetto (TypeError, ValueError):
+        ritorna predefinito
+    ritorna int(n) se n == int(n) altrimenti n
+
+
+definisci limiti_frecce(v):
+    """(minimo, massimo, passo, decimali) del campo con le frecce, resi coerenti: il massimo non sta sotto il minimo, il passo è positivo, da 0 a 8 decimali."""
+    minimo = _num(v.get("minimo", 0), 0)
+    massimo = max(minimo, _num(v.get("massimo", 100), 100))
+    passo = _num(v.get("passo", 1), 1)
+    se passo <= 0:
+        passo = 1
+    decimali = max(0, min(8, int(_num(v.get("decimali", 0), 0))))
+    ritorna minimo, massimo, passo, decimali
 TIPI["Riquadro"]["proprieta"].update(PROPRIETA_LAYOUT)
 TIPI["Schede"]["proprieta"].update(PROPRIETA_LAYOUT)
 # allineamento di un componente nella sua cella (come «sticky» di Tk): nome mostrato -> valore
@@ -1375,6 +1400,34 @@ definisci _codice_componente(c, form=Nessuno):
         opzioni = [f"testo={_lit(v['testo'])}", f"justify={_lit({'sinistra': 'left', 'centro': 'center', 'destra': 'right'}[v['allineamento']])}",
              f"anchor={_lit(v['ancora'])}"] + opz
         r.append(f"{ind}{nome_att} = {cl}(radice, {', '.join(opzioni)})")
+    altrimenti_se c.tipo == "CampoTesto" e v.get("frecce"):
+        minimo, massimo, passo, decimali = limiti_frecce(v)
+        formato = "%." + tipo_testo(decimali) + "f"
+        r += [f"{ind}_valido_{n} = ['']",
+              f"{ind}definisci _limita_{n}(evento=Nessuno):",
+              f"{ind}    testo_ = {nome_att}.ottieni().strip().replace(',', '.')",
+              f"{ind}    se testo_ == '':",
+              f"{ind}        _valido_{n}[0] = ''",
+              f"{ind}        ritorna",
+              f"{ind}    prova:",
+              f"{ind}        numero = max({_lit(minimo)}, min({_lit(massimo)}, float(testo_)))",
+              f"{ind}    eccetto ValueError:",
+              f"{ind}        numero = Nessuno",
+              f"{ind}    nuovo = _valido_{n}[0] se numero è Nessuno altrimenti {_lit(formato)} % numero",
+              f"{ind}    {nome_att}.cancella(0, 'end')",
+              f"{ind}    {nome_att}.inserisci(0, nuovo)",
+              f"{ind}    _valido_{n}[0] = nuovo"]
+        opzioni = [f"from_={_lit(minimo)}", f"to={_lit(massimo)}", f"increment={_lit(passo)}", f"command=_limita_{n}"]
+        se decimali:
+            opzioni.append(f"format={_lit(formato)}")
+        r.append(f"{ind}{nome_att} = tk.CampoNumerico(radice, {', '.join(opzioni + opz)})")
+        r.append(f"{ind}{nome_att}.cancella(0, 'end')")                    # la casella parte vuota (di serie mostrerebbe il minimo)
+        se v.get("testo"):
+            r.append(f"{ind}{nome_att}.inserisci(0, {_lit(v['testo'])})")
+            r.append(f"{ind}_valido_{n}[0] = {_lit(v['testo'])}")
+        r.append(f"{ind}{nome_att}.associa('<FocusOut>', _limita_{n})")
+        se gestore("al_invio"):
+            r.append(f"{ind}{nome_att}.associa('<Return>', {gestore('al_invio')})")
     altrimenti_se c.tipo == "CampoTesto":
         opzioni = opz[:]
         se v.get("nascondi"):
@@ -1525,9 +1578,18 @@ definisci _codice_componente(c, form=Nessuno):
         r.append(f"{ind}{nome_att}.posiziona({_geometria(c, form)})")
     se c.genitore:
         padre = padre_codice(c)
-        r = [riga.replace("(radice", f"({padre}", 1) se "= trasparenza." in riga altrimenti (riga.replace(f"{cl}(radice", f"{cl}({padre}", 1) se f"{cl}(radice" in riga
-                                                                altrimenti riga.replace("dati.BarraDati(radice", f"dati.BarraDati({padre}", 1)) per riga in r]
+        r = [_riga_nel_padre(riga, cl, padre) per riga in r]
     ritorna r
+
+
+definisci _riga_nel_padre(riga, cl, padre):
+    """Una riga che crea un componente nella finestra (`(radice`) si sposta nel suo contenitore (riquadro o pagina di schede)."""
+    se "= trasparenza." in riga:
+        ritorna riga.replace("(radice", f"({padre}", 1)
+    per classe_ in (cl, "tk.CampoNumerico", "dati.BarraDati"):          # il campo con le frecce non è un CampoTesto: ha la sua classe
+        se f"{classe_}(radice" in riga:
+            ritorna riga.replace(f"{classe_}(radice", f"{classe_}({padre}", 1)
+    ritorna riga
 
 
 definisci genera_ui_completa(form):

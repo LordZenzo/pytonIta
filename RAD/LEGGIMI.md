@@ -16,6 +16,10 @@ PitStudio è scritto in pytonIta (file `.pit`) e gira con l'interprete `pitonit`
 | **Assistente AI** | chat con Claude che *usa l'ambiente*: legge e scrive file, modifica il codice, controlla la sintassi, esegue i programmi, apre file, disegna finestre nel progettista, esplora le librerie italiane. Conferme configurabili prima di scrivere/eseguire |
 | **Impostazioni** | tutto è configurabile (Strumenti → Impostazioni): editor, tema (scuro/chiaro + colori personalizzati), esecuzione, AI, scorciatoie. Salvate in `~\.rad\config.json` |
 
+## Novità della 2.45
+
+- **Campo di testo con le frecce su/giù.** Nel progettista il *CampoTesto* ha la proprietà **Numero con frecce su/giù**: accesa, il campo diventa numerico con frecce, tasti freccia e rotella, e compaiono **Minimo**, **Massimo**, **Passo** e **Cifre decimali**. Le frecce si fermano ai limiti; un valore scritto a mano fuori limite, uscendo dal campo, torna dentro (la virgola è accettata); con delle lettere torna l'ultimo numero valido; il campo parte vuoto. Nel codice generato è un `CampoNumerico` (uno `Spinbox` in Python esportato); `ottieni()` restituisce sempre testo. Funziona anche dentro riquadri e schede.
+
 ## Novità della 2.44
 
 - **File cambiati da un altro programma.** Se un altro editor, `git`, uno script o Claude Code cambia o cancella un file aperto, PitStudio se ne accorge entro un paio di secondi (guarda data e dimensione). Senza modifiche tue non salvate il file si rilegge da solo, con una striscia sottile sopra l'editor e una riga nella barra di stato. Con modifiche non salvate **non si tocca niente**: la striscia offre *Ricarica dal disco*, *Tieni la mia versione* e *Confronta* (le due versioni affiancate). Finché il conflitto resta, il salvataggio automatico e *Salva tutto* saltano il file e *Salva* chiede conferma. File cancellati o spostati: la scheda resta aperta e lo dice. Si spegne in Impostazioni → Editor.

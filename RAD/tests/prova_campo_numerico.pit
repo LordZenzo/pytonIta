@@ -1,0 +1,165 @@
+"""Campo di testo con le frecce su/giù: proprietà (minimo, massimo, passo, decimali) che compaiono solo se servono, anteprima, codice generato, esecuzione vera, limiti."""
+importa sys, os, tempfile, importlib
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad.config importa Configurazione
+da rad.tema importa colori, configura_stile, applica
+da rad importa form_modello
+da rad.form_modello importa Form
+da rad.progettista importa Progettista
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+classe Az:
+    definisci __getattr__(se_stesso, n):
+        ritorna lambda *a, **k: Nessuno
+
+
+# --- il modello
+verifica("frecce" in form_modello.TIPI["CampoTesto"]["proprieta"], "il campo di testo ha la proprietà «frecce»")
+verifica(form_modello.TIPI["CampoTesto"]["proprieta"]["frecce"][1] è Falso, "di serie le frecce sono spente")
+verifica(form_modello.limiti_frecce({}) == (0, 100, 1, 0), "valori di serie: " + tipo_testo(form_modello.limiti_frecce({})))
+verifica(form_modello.limiti_frecce({"minimo": 10, "massimo": 3, "passo": 0, "decimali": 99}) == (10, 10, 1, 8), "valori incoerenti resi coerenti: " + tipo_testo(form_modello.limiti_frecce({"minimo": 10, "massimo": 3, "passo": 0, "decimali": 99})))
+verifica(form_modello.limiti_frecce({"minimo": "2,5x"}) [0] == 0, "un minimo non numerico torna al valore di serie")
+
+# --- il progettista
+cfg = Configurazione(os.path.join(tempfile.mkdtemp(), "c.json"))
+c = colori(cfg)
+radice = tk.Tk()
+radice.geometry("1300x800+0+0")
+configura_stile(radice, c)
+f = Form("Ordine")
+f.larghezza, f.altezza = 480, 320
+f.aggiungi("CampoTesto", 20, 20, nome="campo_nome", larghezza=160)
+f.aggiungi("CampoTesto", 20, 60, nome="campo_qta", larghezza=100, frecce=Vero, minimo=0, massimo=10, passo=2)
+f.aggiungi("Riquadro", 200, 20, nome="riquadro_a", larghezza=250, altezza=120)
+f.aggiungi("CampoTesto", 10, 10, nome="campo_dentro", larghezza=100, frecce=Vero, minimo=1, massimo=5, genitore="riquadro_a")
+f.aggiungi("CampoTesto", 10, 50, nome="testo_dentro", larghezza=100, genitore="riquadro_a")
+f.aggiungi("CampoTesto", 20, 100, nome="campo_prezzo", larghezza=100, frecce=Vero, minimo=0.5, massimo=99.5, passo=0.25, decimali=2, testo="1")
+cartella = tempfile.mkdtemp()
+p = Progettista(radice, os.path.join(cartella, "ordine.form.json"), f, c, cfg, Az())
+p.pack(fill="both", expand=Vero)
+applica(radice, c)
+p.griglia_attiva.set(Falso)
+radice.update()
+
+
+definisci righe_ispettore():
+    ritorna [w.cget("text") per w in p.righe_ispettore.winfo_children() se w.winfo_class() == "Label"]
+
+
+p.seleziona(["campo_nome"])
+radice.update()
+r = righe_ispettore()
+verifica("Numero con frecce su/giù" in r, "l'ispettore offre le frecce: " + tipo_testo(r))
+verifica("Minimo (frecce)" non in r e "Passo (frecce)" non in r, "senza frecce non compaiono minimo, massimo, passo, decimali")
+verifica("Nascondi (password)" in r, "senza frecce c'è «Nascondi (password)»")
+p.seleziona(["campo_qta"])
+radice.update()
+r = righe_ispettore()
+verifica([x in r per x in ("Minimo (frecce)", "Massimo (frecce)", "Passo (frecce)", "Cifre decimali (frecce)")] == [Vero] * 4, "con le frecce compaiono le quattro righe: " + tipo_testo(r))
+verifica("Nascondi (password)" non in r, "con le frecce non ha senso «Nascondi (password)»")
+
+# l'anteprima: Spinbox con le frecce, Entry senza
+
+
+definisci widget_nome(nome):
+    per chiave_, valore_ in vars(p).items():
+        se isinstance(valore_, dict) e nome in valore_ e hasattr(valore_[nome], "winfo_class"):
+            ritorna valore_[nome]
+    ritorna Nessuno
+
+
+wn, wq, wp = widget_nome("campo_nome"), widget_nome("campo_qta"), widget_nome("campo_prezzo")
+verifica(wn è non Nessuno e wn.winfo_class() == "Entry", "anteprima del campo normale: Entry")
+verifica(wq è non Nessuno e wq.winfo_class() == "Spinbox", "anteprima del campo con le frecce: Spinbox")
+verifica(wp è non Nessuno e wp.get() == "1", "il testo iniziale si vede nell'anteprima")
+verifica(wq è non Nessuno e wq.get() == "", "senza testo iniziale la casella è vuota (non mostra il minimo)")
+
+# accendere le frecce dall'ispettore ricostruisce il componente
+p._modifica(f.trova("campo_nome"), "frecce", Vero)
+radice.update()
+verifica(widget_nome("campo_nome").winfo_class() == "Spinbox", "accendendo le frecce l'anteprima diventa Spinbox")
+verifica("Minimo (frecce)" in righe_ispettore(), "…e l'ispettore mostra minimo, massimo, passo")
+p._modifica(f.trova("campo_nome"), "frecce", Falso)
+radice.update()
+verifica(widget_nome("campo_nome").winfo_class() == "Entry", "spegnendole torna Entry")
+verifica(p.limiti_proprieta(f.trova("campo_qta"), "massimo") == (0, 1000000), "il massimo non scende sotto il minimo: " + tipo_testo(p.limiti_proprieta(f.trova("campo_qta"), "massimo")))
+verifica(p.limiti_proprieta(f.trova("campo_qta"), "decimali") == (0, 8), "i decimali vanno da 0 a 8")
+
+# --- il codice generato
+scritti = form_modello.salva_form(f, cartella)
+ui = open(os.path.join(cartella, "ordine_ui.pit"), encoding="utf-8").read()
+verifica("se_stesso.campo_qta = tk.CampoNumerico(radice, from_=0, to=10, increment=2, command=_limita_campo_qta" in ui, "codice: campo con le frecce")
+verifica("format='%.2f'" in ui, "codice: formato con due decimali")
+verifica("se_stesso.campo_dentro = tk.CampoNumerico(se_stesso.riquadro_a, " in ui, "codice: il campo con le frecce dentro un riquadro nasce nel riquadro")
+verifica("tk.CampoNumerico(radice" in ui, "codice: ma quelli nella finestra restano nella finestra")
+verifica("se_stesso.testo_dentro = tk.CampoTesto(se_stesso.riquadro_a" in ui, "codice: anche il campo normale dentro il riquadro")
+verifica("se_stesso.campo_nome = tk.CampoTesto(" in ui, "codice: il campo normale resta CampoTesto")
+verifica("_limita_campo_nome" non in ui, "codice: nessuna funzione per il campo normale")
+
+# --- esecuzione vera
+sys.path.insert(0, cartella)
+m = importlib.import_module("ordine")
+radice.destroy()
+radice = tk.Tk()
+radice.geometry("500x340+20+20")
+a = m.Ordine(radice)
+radice.update()
+q, pr = a.campo_qta, a.campo_prezzo
+verifica(q.winfo_class() == "Spinbox", "in esecuzione è uno Spinbox")
+verifica(q.get() == "", "parte vuoto")
+verifica(a.campo_dentro.master è a.riquadro_a e a.campo_dentro.winfo_class() == "Spinbox", "in esecuzione il campo con le frecce sta DENTRO il riquadro")
+verifica(q.master è non a.riquadro_a, "quello fuori resta nella finestra")
+verifica(pr.get() == "1", "il testo iniziale è quello scelto")
+q.invoke("buttonup")
+radice.update()
+verifica(q.get() == "0", "dal vuoto la freccia su porta al minimo: " + repr(q.get()))
+q.invoke("buttonup")
+q.invoke("buttonup")
+radice.update()
+verifica(q.get() == "4", "freccia su: passo 2: " + repr(q.get()))
+q.invoke("buttondown")
+radice.update()
+verifica(q.get() == "2", "freccia giù")
+per volta in intervallo_di(10):
+    q.invoke("buttonup")
+radice.update()
+verifica(q.get() == "10", "la freccia si ferma al massimo: " + repr(q.get()))
+
+
+definisci scrivi(campo, testo_):
+    campo.delete(0, "end")
+    campo.insert(0, testo_)
+    campo.focus_force()
+    campo.event_generate("<FocusOut>")
+    radice.update()
+
+
+scrivi(q, "50")
+verifica(q.get() == "10", "scritto a mano oltre il massimo: torna al massimo: " + repr(q.get()))
+scrivi(q, "-4")
+verifica(q.get() == "0", "sotto il minimo: torna al minimo: " + repr(q.get()))
+scrivi(q, "7")
+scrivi(q, "abc")
+verifica(q.get() == "7", "lettere: torna all'ultimo numero valido: " + repr(q.get()))
+scrivi(q, "")
+verifica(q.get() == "", "vuoto resta vuoto")
+scrivi(pr, "3,5")
+verifica(pr.get() == "3.50", "virgola accettata, due decimali: " + repr(pr.get()))
+scrivi(pr, "0.1")
+verifica(pr.get() == "0.50", "decimali: sotto il minimo torna al minimo: " + repr(pr.get()))
+pr.invoke("buttonup")
+radice.update()
+verifica(pr.get() == "0.75", "decimali: passo 0,25: " + repr(pr.get()))
+
+radice.destroy()
+stampa("ERRORI:", lunghezza_di(errori))
+sys.exit(1 se errori altrimenti 0)

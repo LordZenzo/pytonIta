@@ -26,7 +26,7 @@ Il progettista ti fa costruire una finestra con il mouse. Non devi scrivere il c
 |---|---|
 | **Pulsante** | un pulsante con evento *clic* |
 | **Etichetta** | testo fisso, con allineamento |
-| **CampoTesto** | una riga di testo (anche nascosta, per le password); evento *Invio* |
+| **CampoTesto** | una riga di testo (anche nascosta, per le password); evento *Invio*; con **Numero con frecce su/giù** diventa un campo numerico con frecce, rotella e limiti (vedi sotto) |
 | **AreaTesto** | testo su più righe |
 | **Elenco** | un elenco di voci; evento *selezione* |
 | **CasellaSelezione** | una casella da spuntare |
@@ -41,6 +41,16 @@ Il progettista ti fa costruire una finestra con il mouse. Non devi scrivere il c
 | **Riquadro** | un contenitore decorativo con bordo |
 | **Immagine** | un'immagine presa dal progetto |
 | **Separatore** | una linea |
+
+## Campo di testo con le frecce su/giù
+
+Se il campo deve contenere un numero (una quantità, un'età, un prezzo), accendi **Numero con frecce su/giù** tra le proprietà del *CampoTesto*: compaiono le frecce, funzionano anche i tasti freccia e la rotella, e si aprono quattro righe:
+
+- **Minimo** e **Massimo**: le frecce si fermano lì; se scrivi a mano un valore fuori limite, uscendo dal campo torna dentro (anche con la virgola: `3,5` diventa `3.5`);
+- **Passo**: di quanto salta ogni freccia (anche `0.25`);
+- **Cifre decimali**: da 0 a 8 (con 2, il campo mostra sempre `3.50`).
+
+Il campo parte **vuoto** (o con il *Testo iniziale* che scegli) e resta vuoto se non ci scrivi niente: «nessun numero» è un valore valido. Se scrivi lettere, all'uscita torna l'ultimo numero valido. Il componente si usa come prima (`ottieni()`, `inserisci()`, `cancella()`, evento *Invio*, collegamento a un campo del database): il testo che ottieni è sempre testo, quindi per calcolare usa `float(campo.ottieni())`. Nel codice generato diventa un `CampoNumerico` (in Python esportato, uno `Spinbox` di tkinter).
 
 ## Le proprietà e gli eventi
 
