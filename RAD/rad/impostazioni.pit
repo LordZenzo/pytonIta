@@ -40,6 +40,7 @@ SCHEDE = [
         ("editor.controllo", "Sottolinea gli errori gravi mentre scrivi (il programma non partirebbe)", "si_no", Nessuno),
         ("editor.ritardo_suggerimenti_ms", "Ritardo suggerimenti (ms)", "numero", (0, 2000)),
         ("editor.salvataggio_automatico", "Salvataggio automatico dopo (secondi, 0 = no)", "numero", (0, 3600)),
+        ("editor.rileva_modifiche_esterne", "Avvisa se un file aperto viene cambiato da un altro programma", "si_no", Nessuno),
         ("recupero.attivo", "Copia di sicurezza dei file non salvati (per ritrovarli se PitStudio si chiude di colpo)", "si_no", Nessuno),
         ("recupero.secondi", "Ogni quanti secondi si fa la copia di sicurezza", "numero", (5, 600)),
     ]),

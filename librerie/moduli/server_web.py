@@ -2353,7 +2353,7 @@ class Applicazione(Gruppo):
         except KeyboardInterrupt:
             pass
         finally:
-            server.close()
+            _chiudi_server_waitress(server)
             print("Server spento.", flush=True)
             for funzione in self._alla_chiusura:
                 funzione()
@@ -2363,9 +2363,20 @@ class Applicazione(Gruppo):
         server = self._crea_server_produzione(porta, ascolta, filo, **opzioni_waitress)
         for funzione in self._all_avvio:
             funzione()
-        esecuzione = _thread.Thread(target=server.run, daemon=True)
+        fermato = _thread.Event()
+
+        def gira():
+            try:
+                server.run()
+            except OSError:
+                if not fermato.is_set():          # chiuso da fuori mentre aspettava: e' lo spegnimento normale, non un errore
+                    raise
+
+        esecuzione = _thread.Thread(target=gira, daemon=True)
         esecuzione.start()
-        return _ServerProduzione(server, esecuzione, self)
+        risultato = _ServerProduzione(server, esecuzione, self)
+        risultato._fermato = fermato
+        return risultato
 
     # ---- WSGI e ASGI: per i server di produzione
     def __call__(self, ambiente, avvia_risposta):
@@ -2461,6 +2472,16 @@ class Applicazione(Gruppo):
         return applicazione
 
 
+def _chiudi_server_waitress(server):
+    """Chiude un server waitress: prima si aspetta che i fili di lavoro finiscano le richieste in corso, poi si chiudono i socket
+    (chiuderli prima farebbe fallire una risposta quasi finita con «operazione su un elemento diverso dal socket»)."""
+    try:
+        server.task_dispatcher.shutdown()
+    except Exception:
+        pass
+    server.close()
+
+
 class _ServerProduzione:
     """Un server waitress acceso in sottofondo (per le prove)."""
 
@@ -2472,7 +2493,8 @@ class _ServerProduzione:
         self.indirizzo = f"http://127.0.0.1:{self.porta}"
 
     def ferma(self):
-        self._server.close()
+        self._fermato.set()
+        _chiudi_server_waitress(self._server)
         self._filo.join(10)
         for funzione in self._app._alla_chiusura:
             funzione()

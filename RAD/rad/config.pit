@@ -17,6 +17,7 @@ PREDEFINITI = {
         "numeri_riga": Vero,
         "a_capo": Falso,
         "salvataggio_automatico": 0,
+        "rileva_modifiche_esterne": Vero,   # se un altro programma cambia un file aperto, PitStudio lo rilegge (o avvisa se ci sono modifiche non salvate)
         "omonimi": Vero,                 # evidenzia con uno sfondo colorato le variabili omonime (stesso nome per cose diverse)
         "guida_colonna": 0,              # colonna della guida verticale nell'editor (0 = nessuna; per esempio 100)
         "controllo": Vero,               # sottolinea gli errori gravi che bloccherebbero il programma (parole chiave come nomi, funzioni predefinite nascoste)

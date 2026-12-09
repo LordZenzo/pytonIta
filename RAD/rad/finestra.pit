@@ -91,6 +91,7 @@ classe Applicazione:
         se chiedi_avvio:
             radice.after(1500, se_stesso.proponi_recupero)      # dopo una chiusura improvvisa: i file con modifiche non salvate
         radice.after(se_stesso._ritardo_recupero(), se_stesso._ciclo_recupero)
+        radice.after(2000, se_stesso._sorveglia_file_esterni)
 
     # ================================================================== struttura
     definisci _costruisci(se_stesso):
@@ -1286,7 +1287,8 @@ classe Applicazione:
             ritorna Vero
         se chiedi e getattr(widget, "modificato", Falso):
             nome = os.path.basename(se_stesso._percorso_di(widget) o "?")
-            r = messagebox.askyesnocancel("Modifiche non salvate", f"Salvare le modifiche a «{nome}»?", parent=se_stesso.radice)
+            avviso = "\n\nAttenzione: il file è cambiato fuori da PitStudio, salvando quelle modifiche vanno perse." se getattr(widget, "conflitto_esterno", Falso) altrimenti ""
+            r = messagebox.askyesnocancel("Modifiche non salvate", f"Salvare le modifiche a «{nome}»?" + avviso, parent=se_stesso.radice)
             se r è Nessuno:
                 ritorna Falso
             se r:
@@ -1366,6 +1368,12 @@ classe Applicazione:
         w = se_stesso._scheda_corrente()
         se w è Nessuno:
             ritorna
+        se getattr(w, "conflitto_esterno", Falso):
+            nome = os.path.basename(se_stesso._percorso_di(w) o "")
+            se non messagebox.askyesno("Il file è cambiato fuori", f"«{nome}» è stato cambiato da un altro programma dopo che l'hai aperto.\n"
+                                       "Se salvi, quelle modifiche vanno perse (puoi guardarle prima con «Confronta» nella barra sopra l'editor).\n\nSalvo comunque?",
+                                       parent=se_stesso.radice):
+                ritorna
         prova:
             w.salva()
         eccetto OSError come errore:
@@ -1453,7 +1461,7 @@ classe Applicazione:
 
     definisci salva_tutto(se_stesso):
         per w in tipo_lista(se_stesso.schede.values()):
-            se getattr(w, "modificato", Falso):
+            se getattr(w, "modificato", Falso) e non getattr(w, "conflitto_esterno", Falso):       # un file cambiato fuori non si sovrascrive in silenzio
                 prova:
                     w.salva()
                 eccetto OSError:
@@ -2630,6 +2638,60 @@ classe Applicazione:
                 eccetto Exception:
                     passa
         se_stesso.pannello_progetto.aggiorna()
+
+    definisci _sorveglia_file_esterni(se_stesso):
+        """Ogni due secondi guarda se i file aperti sono stati cambiati o cancellati da un altro programma (basta guardare data e dimensione)."""
+        prova:
+            se se_stesso.config_.ottieni("editor.rileva_modifiche_esterne", Vero):
+                se_stesso.controlla_file_esterni()
+        eccetto Exception:
+            passa
+        prova:
+            se_stesso.radice.after(2000, se_stesso._sorveglia_file_esterni)
+        eccetto tk.TclError:
+            passa
+
+    definisci controlla_file_esterni(se_stesso):
+        """Un solo giro di controllo. Ritorna l'elenco di (nome, esito) per i file in cui è successo qualcosa.
+
+        Un file senza modifiche non salvate si rilegge da solo; uno con modifiche non salvate non si tocca e mostra la barra sopra l'editor;
+        i visori e le mattonelle usano la loro ricarica quando cambia la data del file."""
+        accaduti = []
+        firme = getattr(se_stesso, "_firme_schede", Nessuno)
+        se firme è Nessuno:
+            firme = se_stesso._firme_schede = {}
+        per chiave, w in tipo_lista(se_stesso.schede.items()):
+            nome = os.path.basename(se_stesso._percorso_di(w) o chiave)
+            se isinstance(w, Editor):
+                esito = w.controlla_esterno()
+                se esito in ("ricaricato", "conflitto", "cancellato"):
+                    accaduti.append((nome, esito))
+            altrimenti_se hasattr(w, "ricarica_se_cambiato_su_disco") e isinstance(chiave, str):
+                prova:
+                    dati = os.stat(chiave)
+                    firma = (dati.st_mtime_ns, dati.st_size)
+                eccetto OSError:
+                    continua
+                se chiave in firme e firme[chiave] != firma:
+                    prova:
+                        se w.ricarica_se_cambiato_su_disco():
+                            accaduti.append((nome, "ricaricato"))
+                    eccetto Exception:
+                        passa
+                firme[chiave] = firma
+        per chiave in tipo_lista(firme):
+            se chiave non in se_stesso.schede:
+                elimina firme[chiave]
+        per nome, esito in accaduti:
+            se esito == "ricaricato":
+                se_stesso.info(f"{nome} aggiornato: è stato cambiato da un altro programma")
+            altrimenti_se esito == "conflitto":
+                se_stesso.info(f"{nome} è cambiato fuori da PitStudio: vedi la barra sopra l'editor")
+            altrimenti:
+                se_stesso.info(f"{nome} è stato cancellato o spostato da un altro programma")
+        se accaduti:
+            se_stesso.pannello_progetto.aggiorna()
+        ritorna accaduti
 
     definisci _sincronizza_file_aperti(se_stesso):
         """Rilegge i file aperti cambiati su disco da un programma esterno (Claude Code) e tiene aggiornato «Annulla»."""

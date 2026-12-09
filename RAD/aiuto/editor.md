@@ -63,6 +63,16 @@ Se il computer si blocca o PitStudio viene terminato mentre hai modifiche non sa
 
 Si accende e si regola in [Impostazioni](#impostazioni) → Editor. È diverso dal *Salvataggio automatico*, che scrive direttamente nel file: la copia di sicurezza non tocca mai il tuo file.
 
+## Se un file cambia fuori da PitStudio
+
+Se un altro programma (un altro editor, `git`, uno script, Claude Code) cambia o cancella un file che hai aperto, PitStudio se ne accorge entro un paio di secondi, guardando la data e la dimensione del file:
+
+- **Nessuna modifica non salvata**: il file si rilegge da solo, con il cursore e lo scorrimento dove erano. Sopra l'editor compare per qualche secondo una striscia sottile «Aggiornato: il file è stato cambiato da un altro programma» e nella barra di stato una riga. Se il testo è identico (cambia solo la data) non succede niente.
+- **Modifiche non salvate**: **non si tocca niente**. Sopra l'editor compare una striscia con tre scelte: **Ricarica dal disco** (scarta le tue modifiche), **Tieni la mia versione** (da qui il prossimo salvataggio scrive la tua) e **Confronta** (le due versioni affiancate, con la possibilità di ricaricare). La «✕» nasconde la striscia, ma il file resta «cambiato fuori»: il salvataggio automatico e *Salva tutto* lo saltano, e *Salva* chiede conferma prima di sovrascrivere.
+- **File cancellato o spostato**: la scheda resta aperta com'è, con una striscia che lo dice; salvando, il file si ricrea.
+
+Anche le schede delle mattonelle e del progettista si aggiornano da sole se non hai modifiche non salvate. Si spegne in [Impostazioni](#impostazioni) → Editor («Avvisa se un file aperto viene cambiato da un altro programma»).
+
 ## Python classico (.py)
 
 L'editor apre anche i file **Python normale** (`.py`, parole inglesi): colori, suggerimenti, frammenti (`if`, `for`, `def`, `main`…) e controllo della sintassi

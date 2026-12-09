@@ -75,6 +75,11 @@ classe Editor(tk.Frame):
         se_stesso.fornitore_doc = Nessuno        # funzione(editor, nome) -> testo da mostrare passando il mouse sopra un nome
         se_stesso._lavoro_doc = Nessuno
         se_stesso._fumetto = Nessuno
+        se_stesso._firma_disco = Nessuno         # (data, dimensione) del file com'era sul disco quando l'abbiamo letto o salvato
+        se_stesso._firma_avvisata = Nessuno      # la firma per cui abbiamo già mostrato l'avviso «cambiato fuori»
+        se_stesso.conflitto_esterno = Falso      # il file è cambiato fuori e qui ci sono modifiche non salvate
+        se_stesso.cancellato_esterno = Falso
+        se_stesso._lavoro_avviso = Nessuno
         se_stesso._costruisci()
         se_stesso._collega_navigazione()
         se_stesso.applica_impostazioni()
@@ -102,6 +107,12 @@ classe Editor(tk.Frame):
         se_stesso.barra_y.pack(side="right", fill="y")
         se_stesso.barra_x.pack(side="bottom", fill="x")
         se_stesso.t.pack(side="left", fill="both", expand=Vero)
+        # barra «il file è cambiato fuori» (nascosta, sottile, in cima all'editor)
+        se_stesso.barra_esterno = tk.Frame(se_stesso)
+        se_stesso.testo_esterno = tk.Label(se_stesso.barra_esterno, anchor="w")
+        se_stesso.testo_esterno.pack(side="left", padx=(8, 4), pady=2)
+        se_stesso.pulsanti_esterno = tk.Frame(se_stesso.barra_esterno)
+        se_stesso.pulsanti_esterno.pack(side="right", padx=4)
         # barra di ricerca (nascosta)
         se_stesso.barra_cerca = tk.Frame(se_stesso)
         se_stesso.var_cerca = tk.StringVar()
@@ -173,6 +184,14 @@ classe Editor(tk.Frame):
         se_stesso.num.configure(background=c["numeri_sfondo"])
         se_stesso._guida.configure(background=c["commento"])
         se_stesso.barra_cerca.configure(background=c["pannello"])
+        se_stesso.barra_esterno.configure(background=c["pannello"])
+        se_stesso.pulsanti_esterno.configure(background=c["pannello"])
+        se_stesso.testo_esterno.configure(background=c["pannello"], foreground=c["avviso"])
+        per w in se_stesso.pulsanti_esterno.winfo_children():
+            prova:
+                w.configure(background=c["pulsante"], activebackground=c["pulsante_attivo"], foreground=c["primo_piano"], relief="flat")
+            eccetto tk.TclError:
+                passa
         per w in se_stesso.barra_cerca.winfo_children():
             prova:
                 w.configure(background=c["pannello"], foreground=c["primo_piano"])
@@ -340,6 +359,7 @@ classe Editor(tk.Frame):
             se_stesso.codifica = "latin-1"
             testo_ = dati.decode("latin-1")
         se_stesso.imposta_contenuto(testo_.replace("\r\n", "\n"))
+        se_stesso._segna_firma()
 
     definisci salva(se_stesso, percorso=Nessuno):
         se percorso:
@@ -350,6 +370,7 @@ classe Editor(tk.Frame):
             f.write(se_stesso.contenuto())
         se_stesso.t.edit_modified(Falso)
         se_stesso._imposta_modificato(Falso)
+        se_stesso._segna_firma()
         ritorna Vero
 
     definisci ricarica_se_cambiato_su_disco(se_stesso):
@@ -361,11 +382,147 @@ classe Editor(tk.Frame):
         eccetto (OSError, UnicodeDecodeError):
             ritorna Falso
         se su_disco != se_stesso.contenuto() e non se_stesso.modificato:
-            pos = se_stesso.t.index("insert")
-            se_stesso.imposta_contenuto(su_disco)
-            se_stesso.t.mark_set("insert", pos)
+            se_stesso._rileggi(su_disco)
+            se_stesso._segna_firma()
             ritorna Vero
         ritorna Falso
+
+    # ------------------------------------------------------------ modifiche fatte fuori da PitStudio
+    definisci _firma_attuale(se_stesso):
+        """(data, dimensione) del file sul disco, o Nessuno se non c'è."""
+        prova:
+            dati = os.stat(se_stesso.percorso)
+        eccetto (OSError, TypeError, ValueError):
+            ritorna Nessuno
+        ritorna (dati.st_mtime_ns, dati.st_size)
+
+    definisci _segna_firma(se_stesso):
+        """Ricorda com'è il file sul disco in questo momento: da qui in poi si nota se qualcun altro lo cambia."""
+        se_stesso._firma_disco = se_stesso._firma_attuale() se se_stesso.percorso altrimenti Nessuno
+        se_stesso._firma_avvisata = Nessuno
+        se_stesso.conflitto_esterno = Falso
+        se_stesso.cancellato_esterno = Falso
+        se_stesso._nascondi_avviso()
+
+    definisci _rileggi(se_stesso, testo_):
+        """Mette nell'editor il testo letto dal disco tenendo il cursore e lo scorrimento dove erano."""
+        pos = se_stesso.t.index("insert")
+        alto = se_stesso.t.yview()[0]
+        se_stesso.imposta_contenuto(testo_)
+        prova:
+            se_stesso.t.mark_set("insert", pos)
+            se_stesso.t.yview_moveto(alto)
+        eccetto tk.TclError:
+            passa
+
+    definisci _leggi_disco(se_stesso):
+        """Il testo del file sul disco (come lo mostra l'editor), o Nessuno se non si riesce a leggerlo."""
+        prova:
+            ritorna open(se_stesso.percorso, "rb").read().decode(se_stesso.codifica).replace("\r\n", "\n")
+        eccetto (OSError, UnicodeDecodeError, TypeError, ValueError):
+            ritorna Nessuno
+
+    definisci controlla_esterno(se_stesso):
+        """Guarda se il file è stato cambiato o cancellato da un altro programma.
+
+        Ritorna 'invariato', 'uguale' (data cambiata ma stesso testo), 'ricaricato' (nessuna modifica non salvata: riletto da solo),
+        'conflitto' (cambiato fuori e qui ci sono modifiche non salvate: non si tocca nulla, compare la barra) o 'cancellato'."""
+        se non se_stesso.percorso:
+            ritorna "invariato"
+        firma = se_stesso._firma_attuale()
+        se firma è Nessuno:
+            se se_stesso._firma_disco è non Nessuno e non se_stesso.cancellato_esterno:
+                se_stesso.cancellato_esterno = Vero
+                se_stesso._mostra_avviso("Il file è stato cancellato o spostato da un altro programma.",
+                                         [("Tieni la scheda", se_stesso._accetta_stato)])
+                ritorna "cancellato"
+            ritorna "invariato"
+        se firma == se_stesso._firma_disco:
+            se se_stesso.cancellato_esterno:            # è tornato com'era
+                se_stesso._segna_firma()
+            ritorna "invariato"
+        se firma == se_stesso._firma_avvisata:
+            ritorna "invariato"                         # già segnalato: si aspetta la scelta
+        su_disco = se_stesso._leggi_disco()
+        se su_disco è Nessuno:
+            ritorna "invariato"                         # forse lo sta ancora scrivendo: si riprova al prossimo giro
+        se su_disco == se_stesso.contenuto():
+            se_stesso._segna_firma()
+            ritorna "uguale"
+        se non se_stesso.modificato:
+            se_stesso._rileggi(su_disco)
+            se_stesso._segna_firma()
+            se_stesso._mostra_avviso("Aggiornato: il file è stato cambiato da un altro programma.", [], secondi=8)
+            ritorna "ricaricato"
+        se_stesso.conflitto_esterno = Vero
+        se_stesso._firma_avvisata = firma
+        se_stesso._mostra_avviso("Il file è cambiato fuori da PitStudio e qui hai modifiche non salvate.",
+                                 [("Ricarica dal disco", se_stesso.ricarica_dal_disco), ("Tieni la mia versione", se_stesso._accetta_stato),
+                                  ("Confronta", se_stesso.confronta_con_disco)])
+        ritorna "conflitto"
+
+    definisci _mostra_avviso(se_stesso, testo_, azioni, secondi=0):
+        se se_stesso._lavoro_avviso:
+            se_stesso.after_cancel(se_stesso._lavoro_avviso)
+            se_stesso._lavoro_avviso = Nessuno
+        se_stesso.testo_esterno.configure(text=testo_)
+        per w in se_stesso.pulsanti_esterno.winfo_children():
+            w.destroy()
+        c = se_stesso.colori
+        per etichetta, comando in azioni:
+            tk.Button(se_stesso.pulsanti_esterno, text=etichetta, command=comando, background=c["pulsante"], activebackground=c["pulsante_attivo"],
+                      foreground=c["primo_piano"], relief="flat").pack(side="left", padx=2, pady=1)
+        tk.Button(se_stesso.pulsanti_esterno, text="✕", command=se_stesso._chiudi_avviso, background=c["pulsante"], activebackground=c["pulsante_attivo"],
+                  foreground=c["primo_piano"], relief="flat").pack(side="left", padx=(6, 2), pady=1)
+        se_stesso.barra_esterno.pack(side="top", fill="x", before=se_stesso.num)
+        se secondi:
+            se_stesso._lavoro_avviso = se_stesso.after(int(secondi * 1000), se_stesso._nascondi_avviso)
+
+    definisci _nascondi_avviso(se_stesso):
+        se se_stesso._lavoro_avviso:
+            prova:
+                se_stesso.after_cancel(se_stesso._lavoro_avviso)
+            eccetto tk.TclError:
+                passa
+            se_stesso._lavoro_avviso = Nessuno
+        se_stesso.barra_esterno.pack_forget()
+
+    definisci _chiudi_avviso(se_stesso):
+        """La «✕»: nasconde la barra ma il conflitto resta (il salvataggio chiederà conferma)."""
+        se_stesso._nascondi_avviso()
+
+    definisci _accetta_stato(se_stesso):
+        """«Tieni la mia versione» / «Tieni la scheda»: da qui in poi il file sul disco è quello che è, e il prossimo salvataggio lo sovrascrive."""
+        se_stesso._firma_disco = se_stesso._firma_attuale()
+        se_stesso._firma_avvisata = Nessuno
+        se_stesso.conflitto_esterno = Falso
+        se_stesso.cancellato_esterno = Falso
+        se_stesso._nascondi_avviso()
+
+    definisci ricarica_dal_disco(se_stesso):
+        """Scarta le modifiche non salvate e rilegge il file dal disco."""
+        su_disco = se_stesso._leggi_disco()
+        se su_disco è Nessuno:
+            se_stesso._mostra_avviso("Non riesco a leggere il file dal disco.", [], secondi=6)
+            ritorna Falso
+        se_stesso._rileggi(su_disco)
+        se_stesso._segna_firma()
+        ritorna Vero
+
+    definisci confronta_con_disco(se_stesso):
+        """Mostra la tua versione e quella sul disco, una accanto all'altra; dal dialogo si può anche ricaricare."""
+        su_disco = se_stesso._leggi_disco()
+        se su_disco è Nessuno:
+            se_stesso._mostra_avviso("Non riesco a leggere il file dal disco.", [], secondi=6)
+            ritorna
+        da rad importa dialoghi
+        nome = os.path.basename(se_stesso.percorso)
+        scelta = dialoghi.DialogoModifica(se_stesso.winfo_toplevel(), se_stesso.colori, se_stesso.percorso, se_stesso.contenuto(), su_disco,
+                                          titolo="Il file è cambiato fuori da PitStudio", intestazione=f"{nome}: la tua versione e quella sul disco",
+                                          colonne=("La tua versione (nell'editor)", "Sul disco"), testo_si="Ricarica dal disco", testo_no="Chiudi",
+                                          nota="Se ricarichi, le tue modifiche non salvate si perdono.").mostra()
+        se scelta:
+            se_stesso.ricarica_dal_disco()
 
     definisci _imposta_modificato(se_stesso, valore):
         se valore != se_stesso.modificato:
@@ -387,7 +544,7 @@ classe Editor(tk.Frame):
 
     definisci _salva_auto(se_stesso):
         se_stesso._lavoro_salva = Nessuno
-        se se_stesso.modificato e se_stesso.percorso:
+        se se_stesso.modificato e se_stesso.percorso e non se_stesso.conflitto_esterno:
             prova:
                 se_stesso.salva()
             eccetto OSError:

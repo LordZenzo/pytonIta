@@ -1,0 +1,138 @@
+"""File cambiati da un altro programma: rilettura silenziosa se non ci sono modifiche non salvate, barra (senza toccare nulla) se ci sono, avviso per i file cancellati."""
+importa sys, os, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da tkinter importa messagebox
+da rad.config importa Configurazione
+da rad.finestra importa Applicazione
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+definisci scrivi_fuori(percorso, testo_):
+    """Come farebbe un altro programma: riscrive il file e lo marca come cambiato (anche se il disco ha date poco precise)."""
+    open(percorso, "w", encoding="utf-8", newline="\n").write(testo_)
+    ora = time.time() + scrivi_fuori.passo
+    scrivi_fuori.passo += 5
+    os.utime(percorso, (ora, ora))
+
+
+scrivi_fuori.passo = 5
+
+cartella = tempfile.mkdtemp()
+cfg = Configurazione(os.path.join(cartella, "config.json"))
+radice = tk.Tk()
+radice.geometry("1300x800+20+20")
+app = Applicazione(radice, cfg)
+radice.update()
+
+domande = []
+messagebox.askyesno = lambda *a, **k: (domande.append(a[1] se lunghezza_di(a) > 1 altrimenti ""), domande_risposta[0])[1]
+domande_risposta = [Falso]
+
+# --- 1. file pulito: si rilegge da solo
+a = os.path.join(cartella, "a.pit")
+open(a, "w", encoding="utf-8").write("stampa(1)\n")
+wa = app.apri_file(a)
+radice.update()
+verifica(wa.controlla_esterno() == "invariato", "appena aperto non è cambiato nulla")
+scrivi_fuori(a, "stampa(2)\nstampa(3)\n")
+esito = app.controlla_file_esterni()
+verifica(("a.pit", "ricaricato") in esito, "un file pulito cambiato fuori si rilegge da solo: " + tipo_testo(esito))
+verifica(wa.contenuto() == "stampa(2)\nstampa(3)\n", "il testo nuovo è nell'editor")
+verifica(non wa.modificato, "non risulta modificato dall'utente")
+radice.update()
+verifica(wa.barra_esterno.winfo_ismapped(), "compare l'avviso sottile «Aggiornato»")
+verifica(app.controlla_file_esterni() == [], "al giro dopo non c'è più niente da dire")
+wa.t.mark_set("insert", "2.3")
+scrivi_fuori(a, "stampa(2)\nstampa(4)\n")
+app.controlla_file_esterni()
+verifica(wa.t.index("insert") == "2.3", "il cursore resta dov'era")
+
+# --- 2. stesso testo ma data diversa: niente avvisi
+os.utime(a, (time.time() + 500, time.time() + 500))
+verifica(app.controlla_file_esterni() == [], "stesso testo, solo la data cambia: niente da segnalare")
+
+# --- 3. file con modifiche non salvate: non si tocca nulla, compare la barra
+b = os.path.join(cartella, "b.pit")
+open(b, "w", encoding="utf-8").write("uno\ndue\n")
+wb = app.apri_file(b)
+radice.update()
+wb.t.insert("end-1c", "mia riga\n")
+radice.update()
+verifica(wb.modificato, "ho scritto qualcosa")
+scrivi_fuori(b, "uno\ndue\ntre\n")
+esito = app.controlla_file_esterni()
+verifica(("b.pit", "conflitto") in esito, "cambiato fuori + modifiche mie = conflitto: " + tipo_testo(esito))
+verifica(wb.contenuto() == "uno\ndue\nmia riga\n", "le mie modifiche non si toccano")
+radice.update()
+verifica(wb.conflitto_esterno e wb.barra_esterno.winfo_ismapped(), "la barra è visibile")
+verifica(lunghezza_di(wb.pulsanti_esterno.winfo_children()) == 4, "tre azioni più la chiusura")
+verifica(app.controlla_file_esterni() == [], "lo stesso conflitto non si ripete a ogni giro")
+# salvare chiede conferma; con «no» il file sul disco resta quello di fuori
+app.salva_tutto()
+verifica(open(b, encoding="utf-8").read() == "uno\ndue\ntre\n", "«Salva tutto» non sovrascrive un file cambiato fuori")
+domande_risposta[0] = Falso
+app._seleziona(wb)
+app.salva_scheda()
+verifica(lunghezza_di(domande) == 1, "salvando un file cambiato fuori l'app chiede conferma")
+verifica(open(b, encoding="utf-8").read() == "uno\ndue\ntre\n", "con «no» il file non cambia")
+# «Tieni la mia versione» poi si salva senza altre domande
+wb._accetta_stato()
+verifica(non wb.conflitto_esterno e non wb.barra_esterno.winfo_ismapped(), "«Tieni la mia versione» chiude la barra")
+app.salva_scheda()
+verifica(open(b, encoding="utf-8").read() == "uno\ndue\nmia riga\n", "poi il salvataggio scrive la mia versione")
+verifica(lunghezza_di(domande) == 1, "senza più domande")
+verifica(app.controlla_file_esterni() == [], "dopo il salvataggio il file è «mio»: niente da segnalare")
+
+# --- 4. «Ricarica dal disco» scarta le mie modifiche
+c = os.path.join(cartella, "c.pit")
+open(c, "w", encoding="utf-8").write("alfa\n")
+wc = app.apri_file(c)
+radice.update()
+wc.t.insert("end-1c", "beta\n")
+radice.update()
+scrivi_fuori(c, "gamma\n")
+app.controlla_file_esterni()
+verifica(wc.conflitto_esterno, "conflitto anche qui")
+verifica(wc.ricarica_dal_disco(), "ricarica_dal_disco riesce")
+verifica(wc.contenuto() == "gamma\n" e non wc.modificato e non wc.conflitto_esterno, "ora c'è la versione del disco")
+verifica(non wc.barra_esterno.winfo_ismapped(), "la barra sparisce")
+
+# --- 5. file cancellato
+d = os.path.join(cartella, "d.pit")
+open(d, "w", encoding="utf-8").write("x = 1\n")
+wd = app.apri_file(d)
+radice.update()
+os.remove(d)
+esito = app.controlla_file_esterni()
+verifica(("d.pit", "cancellato") in esito, "un file cancellato fuori si segnala: " + tipo_testo(esito))
+verifica(wd.contenuto() == "x = 1\n", "la scheda resta com'era")
+verifica(app.controlla_file_esterni() == [], "una volta sola")
+wd.salva()
+verifica(os.path.exists(d) e app.controlla_file_esterni() == [], "salvando lo si ricrea e tutto torna normale")
+
+# --- 6. il ciclo automatico e l'interruttore
+verifica(cfg.ottieni("editor.rileva_modifiche_esterne") è Vero, "di serie è acceso")
+scrivi_fuori(a, "stampa(9)\n")
+cfg.imposta("editor.rileva_modifiche_esterne", Falso)
+app._sorveglia_file_esterni()
+verifica(wa.contenuto() != "stampa(9)\n", "spento: non guarda")
+cfg.imposta("editor.rileva_modifiche_esterne", Vero)
+app._sorveglia_file_esterni()
+verifica(wa.contenuto() == "stampa(9)\n", "acceso: il ciclo rilegge")
+
+# --- 7. i salvataggi dell'editor stesso non sono «modifiche esterne»
+wa.t.insert("end-1c", "# mio\n")
+wa.salva()
+verifica(app.controlla_file_esterni() == [], "salvare da PitStudio non fa scattare l'avviso")
+
+radice.destroy()
+stampa("ERRORI:", lunghezza_di(errori))
+sys.exit(1 se errori altrimenti 0)

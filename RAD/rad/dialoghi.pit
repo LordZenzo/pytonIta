@@ -344,15 +344,16 @@ definisci informazioni(genitore, colori=Nessuno, apri_guida=Nessuno):
 classe DialogoModifica(DialogoBase):
     """Mostra cosa cambierebbe una modifica dell'assistente: colonna «prima» e «dopo», con le righe cambiate evidenziate."""
 
-    definisci __inizializza__(se_stesso, genitore, colori, percorso, vecchio, nuovo, spiegazione=""):
-        DialogoBase.__init__(se_stesso, genitore, "Modifica proposta dall'assistente", colori, 1000, 640)
+    definisci __inizializza__(se_stesso, genitore, colori, percorso, vecchio, nuovo, spiegazione="", titolo="Modifica proposta dall'assistente",
+                          intestazione=Nessuno, colonne=("Prima", "Dopo"), testo_si="Applica la modifica", testo_no="Rifiuta", nota=Nessuno):
+        DialogoBase.__init__(se_stesso, genitore, titolo, colori, 1000, 640)
         se_stesso.resizable(Vero, Vero)
         se_stesso.minsize(700, 420)
         da rad importa confronto
         c = colori
         sinistra, destra, stat = confronto.righe_affiancate(vecchio, nuovo)
         azione = "modificare" se vecchio è non Nessuno altrimenti "creare"
-        tk.Label(se_stesso, text=f"L'assistente vuole {azione}  {percorso}", font=semi(11), anchor="w",
+        tk.Label(se_stesso, text=intestazione o f"L'assistente vuole {azione}  {percorso}", font=semi(11), anchor="w",
                  background=c["pannello"], foreground=c["primo_piano"]).pack(fill="x", padx=14, pady=(12, 0))
         tk.Label(se_stesso, text=confronto.riassunto(stat, vecchio è non Nessuno), font=(FONT_UI, 9), anchor="w",
                  background=c["pannello"], foreground=c["tenue"]).pack(fill="x", padx=14)
@@ -363,11 +364,11 @@ classe DialogoModifica(DialogoBase):
         # pulsanti (in basso) e colonne
         barra = tk.Frame(se_stesso, background=c["pannello"])
         barra.pack(side="bottom", fill="x", padx=14, pady=10)
-        tk.Button(barra, text="Rifiuta", width=12, relief="flat", background=c["pulsante"], foreground=c["primo_piano"],
+        tk.Button(barra, text=testo_no, width=12, relief="flat", background=c["pulsante"], foreground=c["primo_piano"],
                   command=lambda: se_stesso._chiudi(Falso)).pack(side="right", padx=4)
-        tk.Button(barra, text="Applica la modifica", width=20, relief="flat", background=c["accento"], foreground="#ffffff",
+        tk.Button(barra, text=testo_si, width=20, relief="flat", background=c["accento"], foreground="#ffffff",
                   command=lambda: se_stesso._chiudi(Vero)).pack(side="right", padx=4)
-        tk.Label(barra, text="Potrai annullarla da Strumenti → Annulla l'ultima modifica dell'assistente.", font=(FONT_UI, 8),
+        tk.Label(barra, text=nota o "Potrai annullarla da Strumenti → Annulla l'ultima modifica dell'assistente.", font=(FONT_UI, 8),
                  background=c["pannello"], foreground=c["tenue"]).pack(side="left")
         corpo = tk.Frame(se_stesso, background=c["pannello"])
         corpo.pack(fill="both", expand=Vero, padx=14, pady=8)
@@ -376,7 +377,7 @@ classe DialogoModifica(DialogoBase):
         corpo.grid_rowconfigure(1, weight=1)
         barra_y = ttk.Scrollbar(corpo, orient="vertical")
         se_stesso.testi = []
-        per colonna, (titolo_, righe) in enumera((("Prima", sinistra), ("Dopo", destra))):
+        per colonna, (titolo_, righe) in enumera(((colonne[0], sinistra), (colonne[1], destra))):
             tk.Label(corpo, text=titolo_, anchor="w", font=semi(9), background=c["pannello"],
                      foreground=c["tenue"]).grid(row=0, column=colonna, sticky="we")
             t = tk.Text(corpo, wrap="none", font=(FONT_MONO, 10), borderwidth=0, highlightthickness=1,
