@@ -1,0 +1,26 @@
+"""Esportazione in Python: un parametro dell'utente chiamato «testo» non ferma la traduzione dell'opzione testo= dei componenti."""
+importa sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "pitonit", "tools"))
+importa pit2py
+
+sorgente = '''importa tkinter come tk
+
+
+definisci scrivi(testo):
+    stampa(testo)
+
+
+radice = tk.Finestra()
+pulsante = tk.Pulsante(radice, testo="Avvia")
+pulsante.configura(testo="Ferma")
+funzione = scrivi
+funzione(testo="ciao")
+foto = tk.PhotoImage(file="a.png")
+stampa("x", file=Nessuno)
+'''
+risultato = pit2py.converti_testo(sorgente)
+codice = risultato se isinstance(risultato, str) altrimenti risultato[0]
+errori = [m per m in ('(radice, text="Avvia")', '(text="Ferma")', 'funzione(testo="ciao")', 'PhotoImage(file="a.png")', '"x", file=None') se m non in codice]
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")
+se errori:
+    stampa(codice)

@@ -766,7 +766,11 @@ class Convertitore:
                 if not k.arg:
                     continue
                 nome_en = k.arg
-                if k.arg in t.opzioni and k.arg not in self.p.parametri:
+                # un parametro dell'utente con lo stesso nome (es. «testo») ferma la traduzione solo dove la chiamata puo' essere
+                # una sua funzione tenuta in una variabile: tk.Button(testo=...) e widget.configure(testo=...) si traducono lo stesso
+                di_libreria = nome_f != "partial" and (isinstance(f, ast.Attribute) or (isinstance(f, ast.Name) and f.id in moduli_nome))
+                # «file», «proxy», «cookie» sono gia' parole inglesi (print(file=), PhotoImage(file=)): restano come sono
+                if k.arg in t.opzioni and k.arg not in ("file", "proxy", "cookie") and (di_libreria or k.arg not in self.p.parametri):
                     cand = [e for e, _ in sorted(t.opzioni[k.arg].items(), key=lambda kv: -kv[1]) if e != k.arg]
                     cand = self._filtra(k.arg, cand) if cand else cand
                     cand.sort(key=lambda e: len(self.t.radici.get((k.arg, e), ())))      # a pari merito, il nome piu' specifico (dpi e non resolution)

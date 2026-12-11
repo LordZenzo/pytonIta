@@ -16,6 +16,11 @@ PitStudio è scritto in pytonIta (file `.pit`) e gira con l'interprete `pitonit`
 | **Assistente AI** | chat con Claude che *usa l'ambiente*: legge e scrive file, modifica il codice, controlla la sintassi, esegue i programmi, apre file, disegna finestre nel progettista, esplora le librerie italiane. Conferme configurabili prima di scrivere/eseguire |
 | **Impostazioni** | tutto è configurabile (Strumenti → Impostazioni): editor, tema (scuro/chiaro + colori personalizzati), esecuzione, AI, scorciatoie. Salvate in `~\.rad\config.json` |
 
+## Novità della 2.46
+
+- **Grafico**: più serie a confronto, valore al passaggio del mouse ed evento clic, barre orizzontali e ciambella, unità e titoli degli assi, etichette inclinate, salvataggio in PostScript.
+- **Correzione (esportazione in Python ed eseguibili)**: un parametro chiamato `testo` (o come un'altra opzione) non lascia più `testo=` in italiano nei componenti, che faceva chiudere il programma con «unknown option "-testo"».
+
 ## Novità della 2.45
 
 - **Campo di testo con le frecce su/giù.** Nel progettista il *CampoTesto* ha la proprietà **Numero con frecce su/giù**: accesa, il campo diventa numerico con frecce, tasti freccia e rotella, e compaiono **Minimo**, **Massimo**, **Passo** e **Cifre decimali**. Le frecce si fermano ai limiti; un valore scritto a mano fuori limite, uscendo dal campo, torna dentro (la virgola è accettata); con delle lettere torna l'ultimo numero valido; il campo parte vuoto. Nel codice generato è un `CampoNumerico` (uno `Spinbox` in Python esportato); `ottieni()` restituisce sempre testo. Funziona anche dentro riquadri e schede.
