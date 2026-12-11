@@ -196,13 +196,18 @@ Funziona anche nell'esportazione in Python e nell'eseguibile.
 
 ## Il grafico
 
-Il componente **Grafico** disegna **barre**, **linee** o **torta** senza librerie esterne, e si ridisegna da solo quando la finestra cambia misura. Nell'ispettore:
+Il componente **Grafico** disegna **barre** (anche **orizzontali**), **linee**, **torta** o **ciambella** senza librerie esterne, e si ridisegna da solo quando la finestra cambia misura. Nell'ispettore:
 
 - **Tipo di grafico**, **Titolo**, **Mostra i valori**, **Colore** delle barre e della linea, **Sfondo** e **Colore del testo**;
 - **Dati**: l'elenco `etichetta=valore` separato da virgole, per esempio `Gen=12, Feb=19, Mar=7` (i decimali con il punto: `15.5`);
 - oppure **Fonte dati**: scegli una fonte dati della finestra, poi la **colonna delle etichette** e la **colonna dei valori** della tabella. Il grafico mostra tutti i record e si aggiorna quando i dati cambiano (nuovo record, modifica, eliminazione).
 
-Nel codice si cambia con `se_stesso.grafico1.imposta_dati([("Gen", 12), ("Feb", 19)])`, `imposta_tipo("torta")` e `imposta_titolo("...")`. PitStudio mette nel progetto il file `grafico.pit`, che si usa anche in finestre scritte a mano e funziona anche nell'esportazione in Python e nell'eseguibile.
+- **Più serie a confronto**: nei dati separa i valori con `;` (`Gen=12;10, Feb=19;14`) e scrivi i **Nomi delle serie** (`2025, 2026`). Con la fonte dati, aggiungi le **Altre colonne di valori**: una serie per colonna.
+- **Unità** (`€`, `kg`, `%`), **titoli degli assi**; le migliaia si scrivono `12.500`. Le etichette che non stanno in riga si inclinano.
+- **Mouse**: passando su una barra, un punto o una fetta compare il valore. Con **Evento: clic su una voce** il tuo metodo riceve `evento.etichetta`, `evento.valore` e `evento.serie`.
+- Per salvare il disegno: `se_stesso.grafico1.salva_immagine("grafico.ps")` (PostScript); per il PDF usa il componente **Stampa**.
+
+Nel codice si cambia con `se_stesso.grafico1.imposta_dati([("Gen", 12), ("Feb", 19)])`, `imposta_tipo("ciambella")` e `imposta_titolo("...")`. PitStudio mette nel progetto il file `grafico.pit`, che si usa anche in finestre scritte a mano e funziona anche nell'esportazione in Python e nell'eseguibile.
 
 ## Guide di allineamento
 

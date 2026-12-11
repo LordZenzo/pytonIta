@@ -1,18 +1,26 @@
-"""Grafico a barre, a linee e a torta disegnato con tkinter (nessuna libreria esterna). Questo file lo crea PitStudio nel progetto quando usi il componente «Grafico».
+"""Grafico a barre (anche orizzontali), a linee, a torta e a ciambella, disegnato con tkinter (nessuna libreria esterna).
+Questo file lo crea PitStudio nel progetto quando usi il componente «Grafico».
 
     da grafico importa Grafico
     g = Grafico(radice, tipo="barre", titolo="Vendite", dati=["Gen=12", "Feb=19", "Mar=7"])
     g.posiziona(x=10, y=10, width=400, height=240)
     g.imposta_dati([("Gen", 12), ("Feb", 19), ("Mar", 7)])      # o "Gen=12": cambia i dati e ridisegna
-    g.imposta_tipo("torta")                                       # barre, linee o torta
+    g.imposta_tipo("torta")                                       # barre, orizzontali, linee, torta, ciambella
 
-Si ridisegna da solo quando cambia la misura. Con la fonte dati della finestra i dati arrivano dalla tabella (colonna delle etichette e colonna dei valori).
+Più serie a confronto: i valori si separano con «;» e i nomi delle serie vanno nella legenda.
+
+    g = Grafico(radice, dati=["Gen=12;10", "Feb=19;14"], serie=["2025", "2026"], unita="€")
+
+Passando il mouse su una voce compare un riquadro con il valore; con al_clic=funzione si reagisce al clic
+(la funzione riceve un oggetto con .etichetta, .valore e .serie). salva_immagine("grafico.ps") salva il disegno.
+Si ridisegna da solo quando cambia la misura. Con la fonte dati della finestra i dati arrivano dalla tabella.
 """
-VERSIONE_MODULO = 1
+VERSIONE_MODULO = 2
 importa math
 importa tkinter come tk
 
 COLORI = ["#4c78a8", "#f58518", "#54a24b", "#e45756", "#72b7b2", "#b279a2", "#eeca3b", "#9d755d"]
+TIPI_SEMPLICI = ("barre", "linee", "torta")
 
 
 definisci numero(valore):
@@ -23,22 +31,46 @@ definisci numero(valore):
         ritorna 0.0
 
 
-definisci voci_da(dati):
-    """[(etichetta, valore)] da una lista di coppie o di testi «etichetta=valore»."""
+definisci righe_da(dati):
+    """[(etichetta, [valori])] da coppie o da testi «etichetta=valore» (più valori separati da «;»)."""
     risultato = []
     per d in dati o []:
         se isinstance(d, str):
             etichetta, separatore, valore = d.rpartition("=")
-            risultato.append((etichetta.strip(), numero(valore)) se separatore altrimenti (d.strip(), 0.0))
+            se separatore:
+                risultato.append((etichetta.strip(), [numero(v) per v in valore.split(";")]))
+            altrimenti:
+                risultato.append((d.strip(), [0.0]))
         altrimenti:
-            risultato.append((tipo_testo(d[0]), numero(d[1])))
+            valori = d[1]
+            se isinstance(valori, (list, tuple)):
+                risultato.append((tipo_testo(d[0]), [numero(v) per v in valori] o [0.0]))
+            altrimenti:
+                risultato.append((tipo_testo(d[0]), [numero(valori)]))
     ritorna risultato
 
 
+definisci voci_da(dati):
+    """[(etichetta, valore)] della prima serie."""
+    ritorna [(etichetta, valori[0]) per etichetta, valori in righe_da(dati)]
+
+
 definisci formatta(v):
+    """12, 15.5, 0.33; dalle migliaia in su all'italiana: 12.500 e 1.234,5."""
     se abs(v - round(v)) < 1e-9:
-        ritorna tipo_testo(int(round(v)))
-    ritorna f"{v:.2f}".rstrip("0").rstrip(".")
+        testo = tipo_testo(int(round(v)))
+    altrimenti:
+        testo = f"{v:.2f}".rstrip("0").rstrip(".")
+    se abs(v) < 1000:
+        ritorna testo
+    intero, _, decimali = testo.lstrip("-").partition(".")
+    gruppi = []
+    mentre lunghezza_di(intero) > 3:
+        gruppi.insert(0, intero[-3:])
+        intero = intero[:-3]
+    gruppi.insert(0, intero)
+    risultato = ".".join(gruppi) + ("," + decimali se decimali altrimenti "")
+    ritorna ("-" se testo.startswith("-") altrimenti "") + risultato
 
 
 definisci _rgb(colore):
@@ -67,10 +99,27 @@ definisci passo_bello(intervallo, tacche=4):
     ritorna 10 * potenza
 
 
-classe Grafico(tk.Canvas):
-    """tipo: «barre», «linee» o «torta»."""
+definisci accorcia(testo, caratteri):
+    se lunghezza_di(testo) <= caratteri:
+        ritorna testo
+    ritorna testo[:max(1, caratteri - 1)] + "…"
 
-    definisci __inizializza__(se_stesso, genitore, tipo="barre", titolo="", dati=(), mostra_valori=Vero, colore="", sfondo="#ffffff", testo_="#1f2933", **opzioni):
+
+classe EventoGrafico:
+    """La voce cliccata: etichetta, valore e nome della serie."""
+
+    definisci __inizializza__(se_stesso, grafico, etichetta, valore, serie):
+        se_stesso.widget = grafico
+        se_stesso.etichetta = etichetta
+        se_stesso.valore = valore
+        se_stesso.serie = serie
+
+
+classe Grafico(tk.Canvas):
+    """tipo: «barre», «orizzontali», «linee», «torta» o «ciambella»."""
+
+    definisci __inizializza__(se_stesso, genitore, tipo="barre", titolo="", dati=(), mostra_valori=Vero, colore="", sfondo="#ffffff", testo_="#1f2933",
+                          serie=(), unita="", titolo_x="", titolo_y="", al_clic=Nessuno, **opzioni):
         tk.Canvas.__init__(se_stesso, genitore, background=sfondo, highlightthickness=0, **opzioni)
         se_stesso.tipo = tipo
         se_stesso.titolo = titolo
@@ -78,14 +127,55 @@ classe Grafico(tk.Canvas):
         se_stesso.colore = colore
         se_stesso.colore_testo = testo_
         se_stesso.sfondo_grafico = sfondo
-        se_stesso.voci = voci_da(dati)
+        se_stesso.serie = [tipo_testo(s) per s in serie]
+        se_stesso._serie_automatiche = non se_stesso.serie
+        se_stesso.unita = unita
+        se_stesso.titolo_x = titolo_x
+        se_stesso.titolo_y = titolo_y
+        se_stesso.al_clic = al_clic
+        se_stesso.righe = righe_da(dati)
+        se_stesso._zone = {}            # elemento del disegno -> (riga, serie, valore)
+        se_stesso._punti = []           # (x, y, elemento) dei punti delle linee: si agganciano anche da vicino
+        se_stesso._evidenziato = Nessuno
         se_stesso._lavoro = Nessuno
         se_stesso.bind("<Configure>", se_stesso._cambio_misura)
+        se_stesso.bind("<Motion>", se_stesso._movimento)
+        se_stesso.bind("<Leave>", lambda evento: se_stesso._spegni())
+        se_stesso.bind("<Button-1>", se_stesso._clic)
         se_stesso.ridisegna()
 
     # ------------------------------------------------------------ dati e aspetto
-    definisci imposta_dati(se_stesso, dati):
-        se_stesso.voci = voci_da(dati)
+    @property
+    definisci voci(se_stesso):
+        """[(etichetta, valore)] della prima serie."""
+        ritorna [(etichetta, valori[0]) per etichetta, valori in se_stesso.righe]
+
+    @property
+    definisci complesso(se_stesso):
+        """Vero se la stampa deve copiare il disegno (più serie o tipi che la stampa non conosce)."""
+        ritorna se_stesso.quante_serie() > 1 o se_stesso.tipo non in TIPI_SEMPLICI
+
+    definisci quante_serie(se_stesso):
+        ritorna max([lunghezza_di(valori) per _, valori in se_stesso.righe] o [1])
+
+    definisci nome_serie(se_stesso, k):
+        ritorna se_stesso.serie[k] se k < lunghezza_di(se_stesso.serie) altrimenti f"Serie {k + 1}"
+
+    definisci colore_serie(se_stesso, k):
+        se k == 0 e se_stesso.colore:
+            ritorna se_stesso.colore
+        ritorna COLORI[k % lunghezza_di(COLORI)]
+
+    definisci con_unita(se_stesso, v):
+        se non se_stesso.unita:
+            ritorna formatta(v)
+        spazio = "" se se_stesso.unita == "%" altrimenti " "
+        ritorna formatta(v) + spazio + se_stesso.unita
+
+    definisci imposta_dati(se_stesso, dati, serie=Nessuno):
+        se_stesso.righe = righe_da(dati)
+        se serie è non Nessuno e se_stesso._serie_automatiche:
+            se_stesso.serie = [tipo_testo(s) per s in serie]
         se_stesso.ridisegna()
 
     definisci imposta_tipo(se_stesso, tipo):
@@ -96,6 +186,15 @@ classe Grafico(tk.Canvas):
         se_stesso.titolo = titolo
         se_stesso.ridisegna()
 
+    definisci imposta_clic(se_stesso, funzione):
+        se_stesso.al_clic = funzione
+
+    definisci salva_immagine(se_stesso, percorso):
+        """Salva il disegno in PostScript (.ps o .eps). Per il PDF usa il componente «Stampa»."""
+        se_stesso.update_idletasks()
+        se_stesso.postscript(file=percorso, colormode="color")
+        ritorna percorso
+
     definisci _cambio_misura(se_stesso, evento=Nessuno):
         # ridisegna una volta sola a fine ridimensionamento (la finestra manda molti eventi)
         se se_stesso._lavoro è non Nessuno:
@@ -104,6 +203,69 @@ classe Grafico(tk.Canvas):
             eccetto tk.TclError:
                 passa
         se_stesso._lavoro = se_stesso.after(30, se_stesso.ridisegna)
+
+    # ------------------------------------------------------------ mouse
+    definisci voce_a(se_stesso, x, y):
+        """L'elemento (barra, punto, fetta) sotto il punto, o Nessuno."""
+        per elemento in reversed(se_stesso.find_overlapping(x, y, x, y)):
+            se "foro" in se_stesso.gettags(elemento):                      # al centro della ciambella non c'è nessuna voce
+                ritorna Nessuno
+            se elemento in se_stesso._zone:
+                ritorna elemento
+        per px, py, elemento in se_stesso._punti:
+            se (px - x) ** 2 + (py - y) ** 2 <= 64:
+                ritorna elemento
+        ritorna Nessuno
+
+    definisci descrizione(se_stesso, elemento):
+        riga, k, v = se_stesso._zone[elemento]
+        testo = f"{se_stesso.righe[riga][0]}: {se_stesso.con_unita(v)}"
+        se se_stesso.quante_serie() > 1:
+            testo = se_stesso.nome_serie(k) + " · " + testo
+        ritorna testo
+
+    definisci _spegni(se_stesso):
+        se_stesso.delete("fumetto")
+        se se_stesso._evidenziato è non Nessuno:
+            prova:
+                se_stesso.itemconfigure(se_stesso._evidenziato, width=se_stesso._spessore_prima)
+            eccetto tk.TclError:
+                passa
+            se_stesso._evidenziato = Nessuno
+        se_stesso.configure(cursor="")
+
+    definisci mostra_fumetto(se_stesso, elemento, x, y):
+        se_stesso._spegni()
+        se_stesso._evidenziato = elemento
+        se_stesso._spessore_prima = se_stesso.itemcget(elemento, "width")
+        se_stesso.itemconfigure(elemento, width=3, outline=mescola(se_stesso.sfondo_grafico, se_stesso.colore_testo, 0.8))
+        larghezza = se_stesso.winfo_width()
+        scritta = se_stesso.create_text(x + 12, y - 14, text=se_stesso.descrizione(elemento), anchor="w", fill=se_stesso.colore_testo,
+                                    font=("Segoe UI", 9), tags="fumetto")
+        x0, y0, x1, y1 = se_stesso.bbox(scritta)
+        se x1 + 8 > larghezza:                              # vicino al bordo destro il riquadro passa a sinistra del puntatore
+            se_stesso.move(scritta, -(x1 - x0) - 24, 0)
+        se y0 < 6:
+            se_stesso.move(scritta, 0, 30)
+        x0, y0, x1, y1 = se_stesso.bbox(scritta)
+        sfondo = se_stesso.create_rectangle(x0 - 6, y0 - 3, x1 + 6, y1 + 3, fill=se_stesso.sfondo_grafico,
+                                        outline=mescola(se_stesso.sfondo_grafico, se_stesso.colore_testo, 0.4), tags="fumetto")
+        se_stesso.tag_lower(sfondo, scritta)
+        se se_stesso.al_clic:
+            se_stesso.configure(cursor="hand2")
+
+    definisci _movimento(se_stesso, evento):
+        elemento = se_stesso.voce_a(evento.x, evento.y)
+        se elemento è Nessuno:
+            se_stesso._spegni()
+        altrimenti:
+            se_stesso.mostra_fumetto(elemento, evento.x, evento.y)
+
+    definisci _clic(se_stesso, evento):
+        elemento = se_stesso.voce_a(evento.x, evento.y)
+        se elemento è non Nessuno e se_stesso.al_clic:
+            riga, k, v = se_stesso._zone[elemento]
+            se_stesso.al_clic(EventoGrafico(se_stesso, se_stesso.righe[riga][0], v, se_stesso.nome_serie(k) se se_stesso.quante_serie() > 1 altrimenti ""))
 
     # ------------------------------------------------------------ disegno
     definisci ridisegna(se_stesso):
@@ -114,83 +276,180 @@ classe Grafico(tk.Canvas):
             altezza = max(60, se_stesso.winfo_height())
         eccetto tk.TclError:
             ritorna
+        se_stesso._zone = {}
+        se_stesso._punti = []
+        se_stesso._evidenziato = Nessuno
         testo_c = se_stesso.colore_testo
         alto = 12
         se se_stesso.titolo:
             se_stesso.create_text(larghezza / 2, 14, text=se_stesso.titolo, fill=testo_c, font=("Segoe UI", 11, "bold"))
             alto = 32
-        se non se_stesso.voci:
+        se non se_stesso.righe:
             se_stesso.create_text(larghezza / 2, altezza / 2, text="Nessun dato", fill=mescola(se_stesso.sfondo_grafico, testo_c, 0.5), font=("Segoe UI", 10))
             ritorna
-        se se_stesso.tipo == "torta":
+        se se_stesso.tipo in ("torta", "ciambella"):
             se_stesso._torta(larghezza, altezza, alto)
+            ritorna
+        se se_stesso.quante_serie() > 1:
+            alto = se_stesso._legenda_serie(larghezza, alto)
+        se se_stesso.tipo == "orizzontali":
+            se_stesso._orizzontali(larghezza, altezza, alto)
         altrimenti:
             se_stesso._assi(larghezza, altezza, alto)
+
+    definisci _legenda_serie(se_stesso, larghezza, alto):
+        """I nomi delle serie in una o più righe sotto il titolo; ritorna dove comincia il disegno."""
+        x, y = 14, alto
+        per k in intervallo_di(se_stesso.quante_serie()):
+            nome = accorcia(se_stesso.nome_serie(k), 22)
+            ingombro = 26 + 6.5 * lunghezza_di(nome)
+            se x + ingombro > larghezza e x > 14:
+                x, y = 14, y + 16
+            se_stesso.create_rectangle(x, y - 4, x + 10, y + 6, fill=se_stesso.colore_serie(k), outline="", tags="legenda")
+            se_stesso.create_text(x + 15, y + 1, text=nome, anchor="w", fill=se_stesso.colore_testo, font=("Segoe UI", 8), tags="legenda")
+            x += ingombro
+        ritorna y + 18
+
+    definisci _scala(se_stesso):
+        """(base, cima, passo) dell'asse dei valori."""
+        valori = [v per _, riga in se_stesso.righe per v in riga]
+        minimo = min(0.0, min(valori))
+        massimo = max(0.0, max(valori))
+        se massimo == minimo:
+            massimo = minimo + 1
+        passo = passo_bello(massimo - minimo)
+        ritorna math.floor(minimo / passo) * passo, math.ceil(massimo / passo) * passo, passo
+
+    definisci _tacche(se_stesso, base, cima, passo):
+        ritorna [base + i * passo per i in intervallo_di(int(round((cima - base) / passo)) + 1)]
 
     definisci _assi(se_stesso, larghezza, altezza, alto):
         """Barre e linee: asse dei valori a sinistra con le linee di riferimento, etichette sotto."""
         testo_c = se_stesso.colore_testo
         tenue = mescola(se_stesso.sfondo_grafico, testo_c, 0.55)
         linee = mescola(se_stesso.sfondo_grafico, testo_c, 0.15)
-        valori = [v per _, v in se_stesso.voci]
-        minimo = min(0.0, min(valori))
-        massimo = max(0.0, max(valori))
-        se massimo == minimo:
-            massimo = minimo + 1
-        passo = passo_bello(massimo - minimo)
-        base = math.floor(minimo / passo) * passo
-        cima = math.ceil(massimo / passo) * passo
-        etichette_asse = [formatta(base + i * passo) per i in intervallo_di(int(round((cima - base) / passo)) + 1)]
-        sinistra = 14 + 7 * max(lunghezza_di(t) per t in etichette_asse)
-        destra = 12
-        basso = altezza - 26
-        x0, x1 = sinistra, larghezza - destra
-        y_alto, y_basso = alto, basso
+        base, cima, passo = se_stesso._scala()
+        tacche = se_stesso._tacche(base, cima, passo)
+        sinistra = 14 + 7 * max(lunghezza_di(se_stesso.con_unita(v)) per v in tacche)
+        se se_stesso.titolo_y:
+            sinistra += 16
+        x0, x1 = sinistra, larghezza - 12
+        n = lunghezza_di(se_stesso.righe)
+        fetta = (x1 - x0) / n
+        piu_lunga = max(lunghezza_di(etichetta) per etichetta, _ in se_stesso.righe)
+        inclinate = piu_lunga * 6.5 > fetta e fetta >= 14          # se non stanno in orizzontale si inclinano
+        spazio_etichette = min(86, 12 + int(piu_lunga * 3.8)) se inclinate altrimenti 26
+        y_alto, y_basso = alto, altezza - spazio_etichette - (14 se se_stesso.titolo_x altrimenti 0)
         se x1 - x0 < 20 o y_basso - y_alto < 20:
             ritorna
 
         definisci y_di(v):
             ritorna y_basso - (v - base) / (cima - base) * (y_basso - y_alto)
-        i = 0
-        mentre base + i * passo <= cima + passo / 1000:
-            v = base + i * passo
+        per v in tacche:
             y = y_di(v)
             se_stesso.create_line(x0, y, x1, y, fill=linee)
-            se_stesso.create_text(x0 - 6, y, text=formatta(v), anchor="e", fill=tenue, font=("Segoe UI", 8))
-            i += 1
+            se_stesso.create_text(x0 - 6, y, text=se_stesso.con_unita(v), anchor="e", fill=tenue, font=("Segoe UI", 8))
         y_zero = y_di(0)
         se_stesso.create_line(x0, y_zero, x1, y_zero, fill=tenue)
-        n = lunghezza_di(se_stesso.voci)
-        fetta = (x1 - x0) / n
-        colore = se_stesso.colore o COLORI[0]
-        punti = []
-        per k, (etichetta, v) in enumera(se_stesso.voci):
-            centro = x0 + fetta * (k + 0.5)
-            y = y_di(v)
-            se se_stesso.tipo == "linee":
-                punti.append((centro, y))
+        serie = se_stesso.quante_serie()
+        punti = [[] per _ in intervallo_di(serie)]
+        mostra = se_stesso.mostra_valori e (serie == 1 o fetta / serie >= 24)        # con barre strette i valori si leggono col mouse
+        per i, (etichetta, valori) in enumera(se_stesso.righe):
+            centro = x0 + fetta * (i + 0.5)
+            per k, v in enumera(valori):
+                y = y_di(v)
+                se se_stesso.tipo == "linee":
+                    punti[k].append((centro, y, i, v))
+                    xv = centro
+                altrimenti:
+                    se serie == 1:
+                        mezza = max(2, fetta * 0.35)
+                        sinistra_barra, destra_barra = centro - mezza, centro + mezza
+                    altrimenti:
+                        una = fetta * 0.8 / serie
+                        sinistra_barra = centro - fetta * 0.4 + una * k
+                        destra_barra = sinistra_barra + max(1, una - 1)
+                    barra = se_stesso.create_rectangle(sinistra_barra, min(y, y_zero), destra_barra, max(y, y_zero), fill=se_stesso.colore_serie(k), outline="")
+                    se_stesso._zone[barra] = (i, k, v)
+                    xv = (sinistra_barra + destra_barra) / 2
+                se mostra:
+                    se_stesso.create_text(xv, (y - 8) se v >= 0 altrimenti (y + 8), text=formatta(v), fill=testo_c, font=("Segoe UI", 8))
+            se inclinate:
+                se_stesso.create_text(centro + 4, y_basso + 8, text=accorcia(etichetta, 20), anchor="ne", angle=35, fill=tenue, font=("Segoe UI", 8))
             altrimenti:
-                mezza = max(2, fetta * 0.35)
-                se_stesso.create_rectangle(centro - mezza, min(y, y_zero), centro + mezza, max(y, y_zero), fill=colore, outline="")
-            se se_stesso.mostra_valori:
-                se_stesso.create_text(centro, (y - 8) se v >= 0 altrimenti (y + 8), text=formatta(v), fill=testo_c, font=("Segoe UI", 8))
-            massimo_caratteri = max(3, int(fetta / 6.5))
-            nome = etichetta se lunghezza_di(etichetta) <= massimo_caratteri altrimenti etichetta[:max(1, massimo_caratteri - 1)] + "…"
-            se_stesso.create_text(centro, y_basso + 12, text=nome, fill=tenue, font=("Segoe UI", 8))
+                nome = accorcia(etichetta, max(3, int(fetta / 6.5)))
+                se_stesso.create_text(centro, y_basso + 12, text=nome, fill=tenue, font=("Segoe UI", 8))
         se se_stesso.tipo == "linee":
-            se lunghezza_di(punti) > 1:
-                se_stesso.create_line(*[c per p in punti per c in p], fill=colore, width=2, smooth=Falso)
-            per cx, cy in punti:
-                se_stesso.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, fill=colore, outline=se_stesso.sfondo_grafico)
+            per k in intervallo_di(serie):
+                colore = se_stesso.colore_serie(k)
+                se lunghezza_di(punti[k]) > 1:
+                    se_stesso.create_line(*[c per p in punti[k] per c in p[:2]], fill=colore, width=2, smooth=Falso)
+                per cx, cy, i, v in punti[k]:
+                    punto = se_stesso.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, fill=colore, outline=se_stesso.sfondo_grafico)
+                    se_stesso._zone[punto] = (i, k, v)
+                    se_stesso._punti.append((cx, cy, punto))
+        se se_stesso.titolo_x:
+            se_stesso.create_text((x0 + x1) / 2, altezza - 9, text=se_stesso.titolo_x, fill=testo_c, font=("Segoe UI", 9))
+        se se_stesso.titolo_y:
+            se_stesso.create_text(10, (y_alto + y_basso) / 2, text=se_stesso.titolo_y, angle=90, fill=testo_c, font=("Segoe UI", 9))
+
+    definisci _orizzontali(se_stesso, larghezza, altezza, alto):
+        """Barre orizzontali: le etichette a sinistra (comode se sono lunghe), l'asse dei valori in basso."""
+        testo_c = se_stesso.colore_testo
+        tenue = mescola(se_stesso.sfondo_grafico, testo_c, 0.55)
+        linee = mescola(se_stesso.sfondo_grafico, testo_c, 0.15)
+        base, cima, passo = se_stesso._scala()
+        piu_lunga = max(lunghezza_di(etichetta) per etichetta, _ in se_stesso.righe)
+        spazio_nomi = min(larghezza * 0.35, 14 + 6.5 * piu_lunga)
+        x0 = spazio_nomi + (16 se se_stesso.titolo_x altrimenti 0)
+        x1 = larghezza - 40
+        y_basso = altezza - 22 - (14 se se_stesso.titolo_y altrimenti 0)
+        se x1 - x0 < 20 o y_basso - alto < 20:
+            ritorna
+
+        definisci x_di(v):
+            ritorna x0 + (v - base) / (cima - base) * (x1 - x0)
+        per v in se_stesso._tacche(base, cima, passo):
+            x = x_di(v)
+            se_stesso.create_line(x, alto, x, y_basso, fill=linee)
+            se_stesso.create_text(x, y_basso + 10, text=se_stesso.con_unita(v), fill=tenue, font=("Segoe UI", 8))
+        x_zero = x_di(0)
+        se_stesso.create_line(x_zero, alto, x_zero, y_basso, fill=tenue)
+        serie = se_stesso.quante_serie()
+        fetta = (y_basso - alto) / lunghezza_di(se_stesso.righe)
+        per i, (etichetta, valori) in enumera(se_stesso.righe):
+            centro = alto + fetta * (i + 0.5)
+            per k, v in enumera(valori):
+                una = fetta * 0.7 / serie
+                su = centro - fetta * 0.35 + una * k
+                giu = su + max(1, una - 1)
+                x = x_di(v)
+                barra = se_stesso.create_rectangle(min(x, x_zero), su, max(x, x_zero), giu, fill=se_stesso.colore_serie(k), outline="")
+                se_stesso._zone[barra] = (i, k, v)
+                se se_stesso.mostra_valori e una >= 10:
+                    se_stesso.create_text((x + 4) se v >= 0 altrimenti (x - 4), (su + giu) / 2, text=formatta(v), anchor="w" se v >= 0 altrimenti "e",
+                                      fill=testo_c, font=("Segoe UI", 8))
+            se_stesso.create_text(spazio_nomi - 6 + (16 se se_stesso.titolo_x altrimenti 0), centro, text=accorcia(etichetta, max(3, int((spazio_nomi - 8) / 6.5))),
+                              anchor="e", fill=tenue, font=("Segoe UI", 8))
+        # negli orizzontali «titolo_x» nomina le categorie (a sinistra) e «titolo_y» i valori (in basso), come nei grafici a barre
+        se se_stesso.titolo_y:
+            se_stesso.create_text((x0 + x1) / 2, altezza - 9, text=se_stesso.titolo_y, fill=testo_c, font=("Segoe UI", 9))
+        se se_stesso.titolo_x:
+            se_stesso.create_text(10, (alto + y_basso) / 2, text=se_stesso.titolo_x, angle=90, fill=testo_c, font=("Segoe UI", 9))
 
     definisci _torta(se_stesso, larghezza, altezza, alto):
         testo_c = se_stesso.colore_testo
-        positive = [(elemento, v) per elemento, v in se_stesso.voci se v > 0]
-        totale = sum(v per _, v in positive)
+        positive = [(i, elemento, valori[0]) per i, (elemento, valori) in enumera(se_stesso.righe) se valori[0] > 0]
+        totale = sum(v per _, _n, v in positive)
         se totale <= 0:
             se_stesso.create_text(larghezza / 2, altezza / 2, text="Nessun valore positivo", fill=testo_c, font=("Segoe UI", 10))
             ritorna
-        larghezza_legenda = min(larghezza * 0.42, 190)
+        code = []                                           # la parte con i numeri di ogni voce della legenda: non si taglia
+        per _, _n, v in positive:
+            percento = v / totale * 100
+            code.append(f"  {se_stesso.con_unita(v)} ({percento:.0f}%)" se se_stesso.mostra_valori altrimenti f"  {percento:.0f}%")
+        servono = 44 + 6.3 * max(lunghezza_di(etichetta) + lunghezza_di(coda) per (_, etichetta, _v), coda in zip(positive, code))
+        larghezza_legenda = min(larghezza * 0.55, servono, 280)
         lato = min(larghezza - larghezza_legenda - 24, altezza - alto - 12)
         se lato < 30:
             lato = max(30, min(larghezza - 20, altezza - alto - 12))
@@ -198,26 +457,28 @@ classe Grafico(tk.Canvas):
         x0 = 12
         y0 = alto + (altezza - alto - 12 - lato) / 2
         inizio = 90.0
-        per k, (etichetta, v) in enumera(positive):
+        per k, (i, etichetta, v) in enumera(positive):
             estensione = v / totale * 360
             colore = COLORI[k % lunghezza_di(COLORI)]
             se lunghezza_di(positive) == 1:
-                se_stesso.create_oval(x0, y0, x0 + lato, y0 + lato, fill=colore, outline=se_stesso.sfondo_grafico, width=2)
+                fetta = se_stesso.create_oval(x0, y0, x0 + lato, y0 + lato, fill=colore, outline=se_stesso.sfondo_grafico, width=2)
             altrimenti:
-                se_stesso.create_arc(x0, y0, x0 + lato, y0 + lato, start=inizio, extent=-estensione, fill=colore, outline=se_stesso.sfondo_grafico, width=2, style="pieslice")
+                fetta = se_stesso.create_arc(x0, y0, x0 + lato, y0 + lato, start=inizio, extent=-estensione, fill=colore, outline=se_stesso.sfondo_grafico, width=2, style="pieslice")
+            se_stesso._zone[fetta] = (i, 0, v)
             inizio -= estensione
+        se se_stesso.tipo == "ciambella":
+            foro = lato * 0.27
+            se_stesso.create_oval(x0 + foro, y0 + foro, x0 + lato - foro, y0 + lato - foro, fill=se_stesso.sfondo_grafico, outline="", tags="foro")
+            se lato >= 80:
+                se_stesso.create_text(x0 + lato / 2, y0 + lato / 2, text=se_stesso.con_unita(totale), fill=testo_c, font=("Segoe UI", 10, "bold"), tags="totale")
         # legenda a destra
         se larghezza_legenda:
             lx = x0 + lato + 20
             riga = 18
             ly = max(alto, (altezza - riga * lunghezza_di(positive)) / 2)
-            per k, (etichetta, v) in enumera(positive):
+            per k, (i, etichetta, v) in enumera(positive):
                 colore = COLORI[k % lunghezza_di(COLORI)]
                 se_stesso.create_rectangle(lx, ly + 3, lx + 10, ly + 13, fill=colore, outline="")
-                percento = v / totale * 100
-                descrizione = etichetta + (f"  {formatta(v)} ({percento:.0f}%)" se se_stesso.mostra_valori altrimenti f"  {percento:.0f}%")
-                massimo_caratteri = max(6, int((larghezza - lx - 24) / 6.5))
-                se lunghezza_di(descrizione) > massimo_caratteri:
-                    descrizione = descrizione[:massimo_caratteri - 1] + "…"
-                se_stesso.create_text(lx + 16, ly + 8, text=descrizione, anchor="w", fill=testo_c, font=("Segoe UI", 9))
+                spazio_nome = max(4, int((larghezza - lx - 22) / 6.3) - lunghezza_di(code[k]))
+                se_stesso.create_text(lx + 16, ly + 8, text=accorcia(etichetta, spazio_nome) + code[k], anchor="w", fill=testo_c, font=("Segoe UI", 9))
                 ly += riga

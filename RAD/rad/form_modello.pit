@@ -145,7 +145,7 @@ TIPI["Schede"] = dict(classe_tk="Schede", modulo="tema", larghezza=320, altezza=
 TIPI["Riquadro"]["contenitore"] = Vero
 # grafico a barre, a linee o a torta (modelli_codice/grafico.pit): dati scritti qui o presi da una tabella
 TIPI["Grafico"] = dict(classe_tk="Grafico", modulo="grafico", larghezza=360, altezza=220, icona="▥",
-                       proprieta={"tipo": ("scelta:barre,linee,torta", "barre", "Tipo di grafico"),
+                       proprieta={"tipo": ("scelta:barre,orizzontali,linee,torta,ciambella", "barre", "Tipo di grafico"),
                                   "titolo": ("testo", "", "Titolo"),
                                   "dati": ("elenco", ["Gen=12", "Feb=19", "Mar=7", "Apr=15"], "Dati: etichetta=valore, separati da virgola (decimali con il punto)"),
                                   "mostra_valori": ("si_no", Vero, "Mostra i valori"),
@@ -153,7 +153,13 @@ TIPI["Grafico"] = dict(classe_tk="Grafico", modulo="grafico", larghezza=360, alt
                                   "primo_piano": ("colore", "", "Colore del testo"),
                                   "fonte": ("fonte", "", "Fonte dati (se vuota: i dati scritti qui)"),
                                   "colonna_etichette": ("campo", "", "Colonna delle etichette"),
-                                  "colonna_valori": ("campo", "", "Colonna dei valori")})
+                                  "colonna_valori": ("campo", "", "Colonna dei valori"),
+                                  "altre_colonne": ("testo", "", "Altre colonne di valori (altre serie), separate da virgola"),
+                                  "serie": ("elenco", [], "Nomi delle serie, separati da virgola (più serie: nei dati i valori si separano con «;»)"),
+                                  "unita": ("testo", "", "Unità dei valori (€, kg, %)"),
+                                  "titolo_x": ("testo", "", "Titolo dell'asse orizzontale"),
+                                  "titolo_y": ("testo", "", "Titolo dell'asse verticale"),
+                                  "al_clic": ("evento", "", "Evento: clic su una voce")})
 # disposizione dei componenti dentro finestra, riquadri e pagine di schede: «libero» (posizioni disegnate) o «griglia» (celle)
 PROPRIETA_LAYOUT = {"layout": ("scelta:libero,griglia,riga,colonna", "libero", "Disposizione dei componenti: libera, a griglia, in una riga o in una colonna"),
                     "colonne": ("testo", "", "Colonne: pesi (0 = misura naturale, 1 o più = si allarga), es. 0,1"),
@@ -951,7 +957,8 @@ definisci _codice_dati(form):
             se c.tipo == "BarraNavigazione":
                 r.append(f"{ind}se_stesso.{f.nome}.collega_barra(se_stesso.{c.nome})")
             altrimenti_se c.tipo == "Grafico":
-                r.append(f"{ind}se_stesso.{f.nome}.collega_grafico(se_stesso.{c.nome}, {_lit(c.valori.get('colonna_etichette') o '')}, {_lit(c.valori.get('colonna_valori') o '')})")
+                colonne = [x.strip() per x in [c.valori.get("colonna_valori") o ""] + (c.valori.get("altre_colonne") o "").split(",") se x.strip()]
+                r.append(f"{ind}se_stesso.{f.nome}.collega_grafico(se_stesso.{c.nome}, {_lit(c.valori.get('colonna_etichette') o '')}, {_lit(', '.join(colonne))})")
             altrimenti_se c.tipo == "Albero":
                 r.append(f"{ind}se_stesso.{f.nome}.collega_griglia(se_stesso.{c.nome}{', modificabile=Vero' se c.valori.get('modificabile') altrimenti ''})")
             altrimenti_se c.tipo == "Elenco" e campo:
@@ -1507,6 +1514,13 @@ definisci _codice_componente(c, form=Nessuno):
             opzioni.append(f"sfondo={_lit(v['sfondo'])}")
         se v.get("primo_piano"):
             opzioni.append(f"testo_={_lit(v['primo_piano'])}")
+        se v.get("serie"):
+            opzioni.append(f"serie={_lit(tipo_lista(v['serie']))}")
+        per chiave in ("unita", "titolo_x", "titolo_y"):
+            se v.get(chiave):
+                opzioni.append(f"{chiave}={_lit(v[chiave])}")
+        se gestore("al_clic"):
+            opzioni.append(f"al_clic={gestore('al_clic')}")
         r.append(f"{ind}{nome_att} = {cl}(radice, {', '.join(opzioni)})")
     altrimenti_se c.tipo == "Tela":
         r.append(f"{ind}{nome_att} = {cl}(radice, background={_lit(v.get('sfondo') o '#ffffff')}, highlightthickness=0)")

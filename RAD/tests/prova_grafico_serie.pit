@@ -1,0 +1,113 @@
+"""Grafico 2: più serie, orizzontali, ciambella, unità, assi, mouse e clic, salvataggio, codice generato, fonte con più colonne, stampa."""
+importa sys, os, tempfile, importlib, sqlite3
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad importa form_modello
+da rad.form_modello importa Form
+importa grafico
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+definisci quanti(g, tipo_):
+    ritorna lunghezza_di([i per i in g.find_all() se g.type(i) == tipo_ e "legenda" non in g.gettags(i)])
+
+
+definisci scritte(g):
+    ritorna [g.itemcget(i, "text") per i in g.find_all() se g.type(i) == "text"]
+
+
+verifica(grafico.righe_da(["Gen=12;10", "Feb=19,5"]) == [("Gen", [12.0, 10.0]), ("Feb", [19.5])], "righe da testo")
+verifica(grafico.righe_da([("a", [1, "2,5"]), ("b", 3)]) == [("a", [1.0, 2.5]), ("b", [3.0])], "righe da coppie")
+verifica(grafico.voci_da(["Gen=12;10"]) == [("Gen", 12.0)], "voci: la prima serie")
+verifica(grafico.formatta(12500) == "12.500" e grafico.formatta(-1234.5) == "-1.234,5" e grafico.formatta(1000000) == "1.000.000" e grafico.formatta(999) == "999", "migliaia: " + grafico.formatta(-1234.5))
+
+radice = tk.Tk()
+radice.geometry("500x400+20+20")
+cliccati = []
+g = grafico.Grafico(radice, titolo="Vendite", dati=["Gen=12;10", "Feb=19;14", "Mar=7"], serie=["2025", "2026"], unita="€", titolo_x="Mese", titolo_y="Incasso", al_clic=cliccati.append)
+g.place(x=0, y=0, width=450, height=320)
+radice.update()
+g.ridisegna()
+verifica(quanti(g, "rectangle") == 5, "2 serie: 5 barre: " + str(quanti(g, "rectangle")))
+verifica("2025" in scritte(g) e "2026" in scritte(g) e "Mese" in scritte(g) e "Incasso" in scritte(g), "legenda e titoli degli assi: " + str(scritte(g)))
+verifica(any(t.endswith(" €") per t in scritte(g)), "unità sull'asse")
+verifica(g.complesso e g.quante_serie() == 2, "complesso")
+
+barra = sorted(g._zone, key=lambda i: g.coords(i)[0])[1]
+x0, y0, x1, y1 = g.coords(barra)
+mx, my = int((x0 + x1) / 2), int((y0 + y1) / 2)
+g.event_generate("<Motion>", x=mx, y=my)
+radice.update()
+verifica(any("2026 · Gen: 10 €" == g.itemcget(i, "text") per i in g.find_withtag("fumetto") se g.type(i) == "text"), "fumetto al passaggio: " + str([g.itemcget(i, "text") per i in g.find_withtag("fumetto") se g.type(i) == "text"]))
+g.event_generate("<Button-1>", x=mx, y=my)
+radice.update()
+verifica(lunghezza_di(cliccati) == 1 e cliccati[0].etichetta == "Gen" e cliccati[0].valore == 10 e cliccati[0].serie == "2026", "clic")
+g.event_generate("<Leave>")
+radice.update()
+verifica(non g.find_withtag("fumetto") e float(g.itemcget(barra, "width")) < 2, "uscendo il fumetto sparisce")
+
+g.imposta_tipo("linee")
+verifica(quanti(g, "oval") == 5, "linee: 5 punti")
+cx, cy, punto = g._punti[0]
+verifica(g.voce_a(cx + 6, cy) è non Nessuno, "il punto si aggancia anche da vicino")
+g.imposta_tipo("orizzontali")
+verifica(quanti(g, "rectangle") == 5 e g.coords(sorted(g._zone)[0])[2] > g.coords(sorted(g._zone)[0])[0], "barre orizzontali")
+g.imposta_tipo("ciambella")
+verifica(quanti(g, "arc") == 3 e g.find_withtag("foro") e "38 €" in scritte(g), "ciambella con il totale: " + str(scritte(g)))
+verifica(g.voce_a(*[int((a + b) / 2) per a, b in ((g.coords("foro")[0], g.coords("foro")[2]), (g.coords("foro")[1], g.coords("foro")[3]))]) è Nessuno, "nel foro non c'è nessuna voce")
+
+# etichette lunghe: inclinate invece che troncate
+g.imposta_tipo("barre")
+g.imposta_dati([(f"Settimana numero {i}", i) per i in intervallo_di(1, 9)])
+verifica(any(g.type(i) == "text" e float(g.itemcget(i, "angle")) == 35 per i in g.find_all()), "etichette inclinate")
+
+percorso = os.path.join(tempfile.mkdtemp(), "g.ps")
+g.salva_immagine(percorso)
+verifica(os.path.getsize(percorso) > 500 e open(percorso, "rb").read(4) == b"%!PS", "salva immagine")
+
+semplice = grafico.Grafico(radice, dati=["a=1"])
+verifica(non semplice.complesso, "una serie semplice si stampa come prima")
+radice.destroy()
+
+# ------------------------------------------------------------ progetto generato, fonte con due colonne, stampa
+c = tempfile.mkdtemp()
+conn = sqlite3.connect(os.path.join(c, "v.db"))
+conn.execute("CREATE TABLE mesi (id INTEGER PRIMARY KEY AUTOINCREMENT, mese TEXT, vecchio REAL, nuovo REAL)")
+conn.executemany("INSERT INTO mesi (mese, vecchio, nuovo) VALUES (?, ?, ?)", [("Gen", 10, 12), ("Feb", 25, 20)])
+conn.commit()
+conn.close()
+f = Form("Confronto", "Confronto")
+f.aggiungi("FonteDati", 400, 4, nome="fonte", database="v.db", tabella="mesi")
+f.aggiungi("Grafico", 10, 40, nome="grafico1", larghezza=480, altezza=240, tipo="orizzontali", unita="€", al_clic="su_voce", fonte="fonte", colonna_etichette="mese", colonna_valori="vecchio", altre_colonne="nuovo")
+f.aggiungi("Stampa", 10, 4, nome="stampa1", sorgente="grafico1")
+ui = form_modello.genera_ui(f)
+verifica("unita='€'" in ui e "al_clic=se_stesso.su_voce" in ui e "'vecchio, nuovo'" in ui e "definisci su_voce" in ui, "codice generato")
+form_modello.salva_form(f, c)
+sys.path.insert(0, c)
+m = importlib.import_module("confronto")
+radice = tk.Tk()
+radice.geometry("+30+30")
+w = m.Confronto(radice)
+radice.update()
+radice.update()
+g2 = w.grafico1
+g2.ridisegna()
+verifica(quanti(g2, "rectangle") == 4 e g2.serie == ["vecchio", "nuovo"], "due colonne, due serie: " + str((quanti(g2, "rectangle"), g2.serie)))
+importa stampante
+doc = []
+da stampante importa _elementi_tela
+elementi = _elementi_tela(g2)[0]
+verifica(lunghezza_di(elementi) > 8, "il disegno si copia in stampa")
+pdf = os.path.join(c, "g.pdf")
+w.stampa1.salva_pdf(pdf)
+verifica(os.path.getsize(pdf) > 800, "PDF del grafico a più serie")
+radice.destroy()
+
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")

@@ -141,7 +141,12 @@ definisci crea_widget_di_progetto(c, genitore, cartella, form=Nessuno, nascondi=
         altrimenti_se t == "Grafico":
             w = grafico.Grafico(genitore, tipo=v.get("tipo") o "barre", titolo=v.get("titolo") o "", dati=(tipo_lista(v.get("dati", [])) se non v.get("fonte") altrimenti
                                 ["Gen=12", "Feb=19", "Mar=7", "Apr=15"]), mostra_valori=bool(v.get("mostra_valori", Vero)), colore=v.get("colore") o "",
-                                sfondo=v.get("sfondo") o "#ffffff", testo_=v.get("primo_piano") o "#1f2933")
+                                sfondo=v.get("sfondo") o "#ffffff", testo_=v.get("primo_piano") o "#1f2933", serie=tipo_lista(v.get("serie") o []),
+                                unita=v.get("unita") o "", titolo_x=v.get("titolo_x") o "", titolo_y=v.get("titolo_y") o "")
+            colonne = [x per x in (v.get("altre_colonne") o "").split(",") se x.strip()]
+            se v.get("fonte") e colonne:                  # collegato a più colonne: l'esempio mostra altrettante serie
+                w.imposta_dati([(mese, [n] + [n * (k + 2) % 17 + 3 per k in intervallo_di(lunghezza_di(colonne))]) per mese, n in (("Gen", 12), ("Feb", 19), ("Mar", 7), ("Apr", 15))],
+                               serie=[v.get("colonna_valori") o "valori"] + [x.strip() per x in colonne])
         altrimenti_se t == "Tela":
             w = tk.Canvas(genitore, background=v.get("sfondo") o "#ffffff", highlightthickness=0)
         altrimenti_se t == "Riquadro":

@@ -15,7 +15,7 @@ Questo file lo crea PitStudio nel progetto quando usi il componente «Stampa».
     s.salva_pdf()        # chiede dove salvarlo
     s.stampa()           # lo manda alla stampante (Windows: verbo «print» del programma PDF; altrove: lp)
 """
-VERSIONE_MODULO = 3
+VERSIONE_MODULO = 4
 importa os
 importa re
 importa sys
@@ -1225,7 +1225,7 @@ classe Stampante:
             d.tabella(["Elementi"], [[w.get(i)] per i in intervallo_di(w.size())])
         altrimenti_se classe_ == "Text":
             d.paragrafo(w.get("1.0", "end-1c"))
-        altrimenti_se hasattr(w, "voci"):
+        altrimenti_se hasattr(w, "voci") e non getattr(w, "complesso", Falso):      # più serie e tipi nuovi: si copia il disegno, qui sotto
             d.grafico(w.voci, getattr(w, "tipo", "barre"), getattr(w, "titolo", ""), mostra_valori=getattr(w, "mostra_valori", Vero))
         altrimenti_se classe_ == "Canvas":
             elementi, larg, alt, sfondo = _elementi_tela(w)

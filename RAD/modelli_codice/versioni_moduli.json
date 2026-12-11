@@ -4,24 +4,24 @@
   "impronta": "8c1d4dfb7c80d8dc498cb1640f48efc2bc48e6059ba8da18857240e0aabf6b01"
  },
  "fonte_dati": {
-  "versione": 1,
-  "impronta": "5f5daeb624ea9ecb5ce7733526998cdbcbbd9294db6258bf0dea98bac4a3d189"
+  "versione": 2,
+  "impronta": "76dfdf2fa77ca78447cdb968dda9fcbe344f1347f8159e3a85e9c1179fde5dac"
  },
  "griglia": {
   "versione": 1,
   "impronta": "fc1790ff055fc2fc7e65ca7f45a674ca38905f80a05ca33e6613ad6899c1802a"
  },
  "grafico": {
-  "versione": 1,
-  "impronta": "4a08f6b729f05f1e645562fc17afebdb3452cea1e90bf9170b9c1141697b59b5"
+  "versione": 2,
+  "impronta": "b4021908d93bebfdfabe1703b323b4a710a3335c06d1ee20b593b7bb96448e93"
  },
  "scorrevole": {
   "versione": 1,
   "impronta": "ebc609b9858cf76d420e6c92cf0704c5a0ff3d7fd22d40444513252c39fdad29"
  },
  "stampante": {
-  "versione": 3,
-  "impronta": "70c77ec5ba45b1607fe75a60a8cd16df51f5d51f852f1c732f52a4242358c3c0"
+  "versione": 4,
+  "impronta": "cda882e692fa9961cfa76181dad6f58dd557bcce6e963943e837a543f9b79379"
  },
  "menu_moderno": {
   "versione": 3,
