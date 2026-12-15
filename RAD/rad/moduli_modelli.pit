@@ -13,6 +13,8 @@ importa re
 importa shutil
 importa sys
 
+da rad importa linguaggio
+
 CARTELLA_MODELLI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modelli_codice")
 TABELLA = os.path.join(CARTELLA_MODELLI, "versioni_moduli.json")
 MODULI = ("aspetto", "fonte_dati", "griglia", "grafico", "scorrevole", "stampante", "menu_moderno", "trasparenza")
@@ -45,11 +47,18 @@ definisci versione_modello(nome):
         ritorna 0
 
 
+definisci testo_modello(nome, cartella):
+    """Il testo del modulo nella lingua del progetto."""
+    se linguaggio.di_cartella(cartella) == linguaggio.PY:
+        ritorna linguaggio.moduli_in_python(CARTELLA_MODELLI)[nome]
+    ritorna _leggi(percorso_modello(nome))
+
+
 definisci stato_modulo(cartella, nome):
     """{"nome", "file", "versione" (della copia nel progetto, 0 se manca o non dichiara), "disponibile" (quella di PitStudio), "stato"}."""
-    file_ = nome + ".pit"
+    file_ = nome + linguaggio.estensione(cartella)
     destinazione = os.path.join(cartella, file_)
-    nuova = _leggi(percorso_modello(nome))
+    nuova = testo_modello(nome, cartella)
     disponibile = versione_del_testo(nuova)
     risultato = {"nome": nome, "file": file_, "versione": 0, "disponibile": disponibile, "stato": "assente"}
     se non os.path.exists(destinazione):
@@ -77,8 +86,8 @@ definisci stati_del_progetto(cartella):
 
 definisci installa(cartella, nome, scritti=Nessuno):
     """Mette nel progetto la copia di PitStudio; se ce n'era un'altra diversa la tiene come .bak."""
-    destinazione = os.path.join(cartella, nome + ".pit")
-    nuova = _leggi(percorso_modello(nome))
+    destinazione = os.path.join(cartella, nome + linguaggio.estensione(cartella))
+    nuova = testo_modello(nome, cartella)
     se os.path.exists(destinazione):
         se _leggi(destinazione) == nuova:
             ritorna Falso

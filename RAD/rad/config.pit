@@ -91,6 +91,7 @@ PREDEFINITI = {
         "secondi": 30,
     },
     "avvio": {
+        "linguaggio": "pit",             # «pit» (pytonIta) o «py» (Python): per i nuovi progetti; un progetto esistente ha il suo
         "chiedi": Vero,                  # all'avvio la finestra «Aprire l'ultimo / nuovo progetto / lezione»; se Falso si riapre subito l'ultimo lavoro
     },
     "lezioni": {

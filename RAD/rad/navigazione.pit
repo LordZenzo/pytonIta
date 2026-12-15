@@ -211,7 +211,7 @@ definisci rinomina_nel_progetto(cartella, vecchio, nuovo, testi_aperti=Nessuno):
 # ---------------------------------------------------------------- rinomina di una finestra disegnata
 definisci importa_finestra(testo, nome):
     """Vero se il testo importa il modulo della finestra `nome` o la sua parte grafica («<nome>_ui»)."""
-    ritorna bool(re.search(r"(?m)^[ \t]*(?:da|importa)[ \t]+" + re.escape(nome.lower()) + r"(?:_ui)?(?=[ \t,\r]|$)", testo))
+    ritorna bool(re.search(r"(?m)^[ \t]*(?:da|importa|from|import)[ \t]+" + re.escape(nome.lower()) + r"(?:_ui)?(?=[ \t,\r]|$)", testo))
 
 
 definisci rinomina_finestra_nel_testo(testo, vecchio_nome, nuovo_nome):
@@ -225,7 +225,7 @@ definisci rinomina_finestra_nel_testo(testo, vecchio_nome, nuovo_nome):
         se a != b e a in testo:
             testo, _ = rinomina_in(testo, a, b)
     v, n = vecchio_nome.lower(), nuovo_nome.lower()
-    ritorna re.sub(r"(?m)^([ \t]*(?:da|importa)[ \t]+)" + re.escape(v) + r"(?=[ \t,\r]|$)", lambda m: m.group(1) + n, testo)
+    ritorna re.sub(r"(?m)^([ \t]*(?:da|importa|from|import)[ \t]+)" + re.escape(v) + r"(?=[ \t,\r]|$)", lambda m: m.group(1) + n, testo)
 
 
 # ---------------------------------------------------------------- documentazione al passaggio del mouse

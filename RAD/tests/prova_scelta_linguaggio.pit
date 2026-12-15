@@ -1,0 +1,64 @@
+"""La scelta del linguaggio: finestra di avvio e nuovo progetto."""
+importa sys, os, tempfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad.config importa Configurazione
+da rad.tema importa colori, configura_stile
+da rad.avvio importa DialogoAvvio
+da rad.dialoghi importa DialogoNuovoProgetto
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+cfg = Configurazione(os.path.join(tempfile.mkdtemp(), "c.json"))
+verifica(cfg.ottieni("avvio.linguaggio") == "pit", "predefinito: pytonIta")
+col = colori(cfg)
+radice = tk.Tk()
+radice.geometry("900x700+40+20")
+configura_stile(radice, col)
+foto = sys.argv[1] se lunghezza_di(sys.argv) > 1 altrimenti ""
+
+
+definisci scatta(finestra, nome):
+    se foto:
+        da PIL importa ImageGrab
+        finestra.attributes("-topmost", Vero)
+        importa time
+        per _ in intervallo_di(20):
+            finestra.update()
+            time.sleep(0.05)
+        finestra.attributes("-alpha", 1.0)
+        finestra.update()
+        x, y = finestra.winfo_rootx(), finestra.winfo_rooty()
+        ImageGrab.grab(bbox=(x, y, x + finestra.winfo_width(), y + finestra.winfo_height()), all_screens=Vero).save(os.path.join(foto, nome))
+
+
+d = DialogoAvvio(radice, col, [], Nessuno, Vero)
+radice.update()
+verifica(d.linguaggio() == "pit", "avvio in pytonIta")
+d.var_lingua.set("py")
+d._cambia_lingua()
+radice.update()
+d.after(400, lambda: Nessuno)
+radice.update()
+scatta(d, "avvio.png")
+d._scegli(("lezione",))
+verifica(d.winfo_exists() e d.risultato è Nessuno, "in Python le lezioni non si aprono")
+verifica(d.winfo_reqheight() <= d.winfo_height() + 2, f"tutto visibile: {d.winfo_reqheight()} <= {d.winfo_height()}")
+d._scegli(("nuovo",))
+verifica(d.linguaggio() == "py" e d.risultato == ("nuovo",), "scelta Python")
+
+n = DialogoNuovoProgetto(radice, col, tempfile.mkdtemp(), "py")
+radice.update()
+scatta(n, "nuovo.png")
+verifica(n.var_linguaggio.get() == "Python", "il nuovo progetto parte da Python")
+n._conferma()
+verifica(n.lingua == "py" e lunghezza_di(n.risultato) == 3, "risultato del nuovo progetto")
+radice.destroy()
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")

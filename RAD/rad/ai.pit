@@ -949,7 +949,7 @@ classe Strumenti:
             solleva ErroreDiValore("l'utente ha rifiutato la scrittura del file")
 
     definisci _scrivi(se_stesso, percorso, contenuto, vecchio):
-        se percorso.endswith("_ui.pit"):
+        se percorso.endswith("_ui.pit") o (percorso.endswith("_ui.py") e os.path.exists(se_stesso.progetto.assoluto(percorso[:-6] + ".form.json"))):
             solleva ErroreDiValore("i file *_ui.pit sono generati dal progettista: modifica il form con imposta_form")
         p = se_stesso.progetto
         assoluto = p.assoluto(percorso)
@@ -1244,6 +1244,9 @@ definisci prompt_di_sistema(config, progetto, compatto=Falso):
     info = "\n\n## Progetto corrente\n"
     se progetto:
         info += f"Nome: {progetto.nome}\nFile principale: {progetto.principale o '(non impostato)'}\n"
+        da rad importa linguaggio
+        se linguaggio.di_cartella(progetto.cartella) == linguaggio.PY:
+            info += linguaggio.ISTRUZIONI_AI_PYTHON
     altrimenti:
         info += "Nessun progetto aperto.\n"
     extra = config.ottieni("ai.istruzioni_extra", "").strip()

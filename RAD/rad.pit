@@ -101,10 +101,10 @@ definisci principale(argomenti):
         passa
     radice = tk.Tk()
     radice.report_callback_exception = registra_errore
-    con_cartella = lunghezza_di(argomenti) > 1 e os.path.isdir(argomenti[1])
-    app = Applicazione(radice, Configurazione(), chiedi_avvio=non con_cartella)       # con una cartella sulla riga di comando si apre quella
-    se con_cartella:
-        app.apri_progetto(argomenti[1])
+    da_aprire = lunghezza_di(argomenti) > 1 e os.path.exists(argomenti[1])
+    app = Applicazione(radice, Configurazione(), chiedi_avvio=non da_aprire)       # cartella, .pitprog o file sulla riga di comando: si apre quello
+    se da_aprire:
+        app.apri_percorso(argomenti[1])
     radice.after(6000, app.avvio_aggiornamenti)        # dopo l'avvio, senza rallentarlo
     radice.mainloop()
 

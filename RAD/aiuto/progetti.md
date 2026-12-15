@@ -3,7 +3,9 @@
 ## Che cos'è un progetto
 
 Un progetto è una **cartella** che contiene un file `progetto.rad.json` (il nome, il file principale, gli argomenti da passare al programma) e i tuoi file.
-Per aprire un progetto scegli la sua cartella; se la cartella non ha ancora il file di progetto, PitStudio ti chiede se trasformarla in progetto.
+Nella cartella c'è anche il file **`Nome.pitprog`**: con un doppio clic apre il progetto in PitStudio. Si crea con ogni progetto nuovo, e in quelli di prima alla prima apertura. Non contiene dati: conta la cartella in cui si trova.
+
+Per aprire un progetto usa *File → Apri progetto…* e scegli il `.pitprog` (o `progetto.rad.json`). Con *File → Apri cartella…* scegli invece una cartella: se non è ancora un progetto, PitStudio ti chiede se trasformarla.
 I progetti recenti compaiono nel menu *File → Progetti recenti* e nella schermata di benvenuto.
 
 ## I modelli

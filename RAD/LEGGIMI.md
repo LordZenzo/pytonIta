@@ -16,6 +16,13 @@ PitStudio è scritto in pytonIta (file `.pit`) e gira con l'interprete `pitonit`
 | **Assistente AI** | chat con Claude che *usa l'ambiente*: legge e scrive file, modifica il codice, controlla la sintassi, esegue i programmi, apre file, disegna finestre nel progettista, esplora le librerie italiane. Conferme configurabili prima di scrivere/eseguire |
 | **Impostazioni** | tutto è configurabile (Strumenti → Impostazioni): editor, tema (scuro/chiaro + colori personalizzati), esecuzione, AI, scorciatoie. Salvate in `~\.rad\config.json` |
 
+## Novità della 2.50
+
+- **PitStudio anche per Python classico.** All'avvio (e in Impostazioni e in «Nuovo progetto») si sceglie fra pytonIta e Python; ogni progetto ricorda il suo linguaggio.
+- In un progetto Python modelli, esempi, progettista delle finestre, mattonelle e assistente AI producono file `.py`. Non serve installare un altro Python.
+- **File di progetto `Nome.pitprog`**: con un doppio clic il progetto si apre in PitStudio. Si apre anche il singolo file con «Modifica con PitStudio» (prima si apriva solo PitStudio, senza il file).
+- Lezioni, quiz ed esercizi guidati restano per ora in pytonIta (in Python dalla 2.51).
+
 ## Novità della 2.46
 
 - **Grafico**: più serie a confronto, valore al passaggio del mouse ed evento clic, barre orizzontali e ciambella, unità e titoli degli assi, etichette inclinate, salvataggio in PostScript.

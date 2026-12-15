@@ -407,6 +407,9 @@ definisci aggiorna_progetto(cartella, applica=Falso):
 
 definisci serve_aggiornamento(cartella):
     """True se il progetto ha qualcosa da aggiornare (nomi vecchi, finestre generate col generatore vecchio) o errori gravi."""
+    da rad importa linguaggio
+    se linguaggio.di_cartella(cartella) == linguaggio.PY:       # i progetti Python nascono con la 2.50: niente da migrare
+        ritorna Falso
     r = aggiorna_progetto(cartella, applica=Falso)
     ritorna ha_modifiche(r) o bool(r["residui"])
 

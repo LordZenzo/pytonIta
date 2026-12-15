@@ -2,8 +2,9 @@
 Sono finestre già disposte a griglia (si ridimensionano da sole), con i nomi dei componenti e i gestori degli eventi già scritti: si modificano poi nel progettista."""
 importa os
 importa re
+importa tempfile
 
-da rad importa form_modello
+da rad importa form_modello, linguaggio
 
 # (id, titolo, descrizione)
 MODELLI = [
@@ -170,6 +171,11 @@ definisci crea(modello, nome, cartella):
     p = form_modello.percorsi_form(cartella, nome)
     se os.path.exists(p["json"]) o os.path.exists(p["logica"]):
         solleva FileExistsError(f"Esiste già una finestra chiamata «{nome}».")
+    se linguaggio.di_cartella(cartella) == linguaggio.PY:       # progetto Python: la finestra nasce in pytonIta e si converte
+        con tempfile.TemporaryDirectory() come temporanea:
+            crea(modello, nome, temporanea)
+            scritti = linguaggio.converti_cartella(temporanea, cartella, solo_nuovi=Vero)
+        ritorna {"form": p["json"], "logica": p["logica"], "scritti": [os.path.join(cartella, s) per s in scritti]}
     se modello == "anagrafica":
         da rad importa maschera_dati
         db = _crea_database(cartella, nome)

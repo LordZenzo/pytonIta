@@ -17,7 +17,7 @@ importa zipfile
 importa tkinter come tk
 da tkinter importa ttk, messagebox, filedialog
 
-da rad importa esporta_python, form_modello
+da rad importa esporta_python, form_modello, linguaggio
 da rad.dialoghi importa DialogoBase
 da rad.stile importa suggerisci
 da rad.piattaforma importa FONT_MONO
@@ -298,7 +298,7 @@ definisci _esegui(comando, scrivi, cwd, fermato, nascondi=(), ambiente=Nessuno):
 definisci aggiorna_fonte_dati(origine, scrivi):
     """Se il progetto ha una copia di fonte_dati.pit più vecchia di quella di PitStudio la rinnova (la vecchia resta come .bak): le versioni
     precedenti, in un exe, perdevano le modifiche al database a ogni chiusura. Ritorna True se l'ha sostituita."""
-    se non os.path.exists(os.path.join(origine, "fonte_dati.pit")):
+    se non os.path.exists(os.path.join(origine, "fonte_dati" + linguaggio.estensione(origine))):
         ritorna Falso
     scritti = []
     form_modello.copia_fonte_dati(origine, scritti)

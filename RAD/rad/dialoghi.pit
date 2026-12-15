@@ -86,8 +86,9 @@ classe DialogoPuntoArresto(DialogoBase):
 
 
 classe DialogoNuovoProgetto(DialogoBase):
-    definisci __inizializza__(se_stesso, genitore, colori, cartella_base):
-        DialogoBase.__init__(se_stesso, genitore, "Nuovo progetto", colori, 520, 260)
+    definisci __inizializza__(se_stesso, genitore, colori, cartella_base, lingua="pit"):
+        DialogoBase.__init__(se_stesso, genitore, "Nuovo progetto", colori, 520, 300)
+        se_stesso.var_linguaggio = tk.StringVar(value="Python" se lingua == "py" altrimenti "pytonIta")
         se_stesso.var_nome = tk.StringVar(value="MioProgetto")
         se_stesso.var_cartella = tk.StringVar(value=cartella_base)
         se_stesso.var_modello = tk.StringVar(value=MODELLI["console"])      # si vede il nome, non l'identificativo interno
@@ -101,7 +102,8 @@ classe DialogoNuovoProgetto(DialogoBase):
         se_stesso.riga("In cartella:", lambda p: cornice, 1)
         se_stesso.riga("Modello:", lambda p: ttk.Combobox(p, textvariable=se_stesso.var_modello, state="readonly",
                                                          values=tipo_lista(MODELLI.values()), width=36), 2)
-        se_stesso.pulsanti(3, "Crea progetto", se_stesso._conferma)
+        se_stesso.riga("Linguaggio:", lambda p: ttk.Combobox(p, textvariable=se_stesso.var_linguaggio, state="readonly", values=["pytonIta", "Python"], width=36), 3)
+        se_stesso.pulsanti(4, "Crea progetto", se_stesso._conferma)
         se_stesso.nome.focus_set()
         se_stesso.nome.select_range(0, "end")
         se_stesso.bind("<Return>", lambda evento: se_stesso._conferma())
@@ -121,6 +123,7 @@ classe DialogoNuovoProgetto(DialogoBase):
             ritorna
         scelto = se_stesso.var_modello.get()
         modello = ([k per k, v in MODELLI.items() se v == scelto] o [scelto])[0]
+        se_stesso.lingua = "py" se se_stesso.var_linguaggio.get() == "Python" altrimenti "pit"
         se_stesso.risultato = (nome, os.path.join(base, nome), modello)
         se_stesso.destroy()
 

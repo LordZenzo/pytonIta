@@ -15,7 +15,7 @@ import pit2py                                   # noqa: E402
 from pit2py_tabelle import cartelle_lib         # noqa: E402
 
 IGNORA = {"__pycache__", ".git", ".rad", ".claude", ".idea", ".vscode", "node_modules"}
-SALTA_FILE = (".form.json", ".mattonelle.json")         # sorgenti dei progettisti: servono solo a PitStudio
+SALTA_FILE = (".form.json", ".mattonelle.json", ".pitprog")   # sorgenti dei progettisti e file di progetto: servono solo a PitStudio
 MANIFESTO = "progetto.rad.json"
 MODULI_PROPRI = ("suono", "multimedia", "ffmpeg", "lettore", "server_web", "fastapi_it")      # moduli di pytonIta senza equivalente in Python: si copiano accanto al programma
 

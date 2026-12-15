@@ -23,7 +23,7 @@ da rad importa omonimi
 da rad importa controllo
 da rad importa esporta_python
 da rad importa navigazione
-da rad importa esempi
+da rad importa esempi, linguaggio
 da rad.esempi_ui importa DialogoEsempi
 da rad importa esercizi
 da rad.esercizi_ui importa FinestraEsercizi
@@ -41,7 +41,7 @@ da rad importa pacchetti_uso
 da rad importa aggiornamenti
 da rad importa librerie_online
 da rad importa barra come barra_mod
-da rad.progetto importa Progetto, PannelloProgetto, tipo_file
+da rad.progetto importa Progetto, PannelloProgetto, tipo_file, assicura_file_progetto, cartella_da_aprire
 da rad.risorse importa crea_visore
 da rad.progettista importa Progettista
 da rad.schede_finestre importa FinestraScheda
@@ -309,6 +309,7 @@ classe Applicazione:
         file.add_command(label="Nuovo progetto…", command=se_stesso.nuovo_progetto)
         file.add_command(label="Galleria di esempi…", command=lambda: se_stesso.apri_galleria())
         file.add_command(label="Apri progetto…", command=se_stesso.apri_progetto, accelerator="Ctrl+O")
+        file.add_command(label="Apri cartella…", command=se_stesso.apri_cartella)
         se_stesso.menu_recenti = tk.Menu(file, tearoff=0)
         file.add_cascade(label="Progetti recenti", menu=se_stesso.menu_recenti)
         file.add_separator()
@@ -703,8 +704,12 @@ classe Applicazione:
         da rad importa quiz
         cfg = se_stesso.config_
         ultima = cfg.ottieni("lezioni.ultima", 0) o Nessuno
-        d = DialogoAvvio(se_stesso.radice, se_stesso.colori, cfg.ottieni("recenti", []), ultima, cfg.ottieni("avvio.chiedi", Vero))
+        d = DialogoAvvio(se_stesso.radice, se_stesso.colori, cfg.ottieni("recenti", []), ultima, cfg.ottieni("avvio.chiedi", Vero),
+                         cfg.ottieni("avvio.linguaggio", "pit"))
         scelta = d.mostra()
+        se d.linguaggio() != cfg.ottieni("avvio.linguaggio", "pit"):
+            cfg.imposta("avvio.linguaggio", d.linguaggio(), notifica=Falso)
+            cfg.salva()
         non_chiedere = d.non_chiedere_piu()
         se non_chiedere != (non cfg.ottieni("avvio.chiedi", Vero)):
             cfg.imposta("avvio.chiedi", non non_chiedere, notifica=Falso)
@@ -727,6 +732,10 @@ classe Applicazione:
     definisci apri_lezioni(se_stesso):
         """La finestra delle lezioni (una sola): leggere, fare il quiz e gli esercizi, chiedere al professore."""
         da rad.lezioni_ui importa FinestraLezioni
+        se se_stesso.config_.ottieni("avvio.linguaggio", "pit") == "py":
+            messagebox.showinfo("Lezioni", "Le lezioni in Python arriveranno con la versione 2.51.\nPer quelle in pytonIta scegli il linguaggio dalla finestra di avvio (File → Finestra di avvio).",
+                                parent=se_stesso.radice)
+            ritorna Nessuno
         f = getattr(se_stesso, "_finestra_lezioni", Nessuno)
         se f è Nessuno o non f.winfo_exists():
             f = FinestraLezioni(se_stesso)
@@ -751,22 +760,44 @@ classe Applicazione:
 
     definisci nuovo_progetto(se_stesso):
         os.makedirs(CARTELLA_PROGETTI, exist_ok=Vero)
-        risultato = dialoghi.DialogoNuovoProgetto(se_stesso.radice, se_stesso.colori, CARTELLA_PROGETTI).mostra()
+        dialogo = dialoghi.DialogoNuovoProgetto(se_stesso.radice, se_stesso.colori, CARTELLA_PROGETTI, se_stesso.config_.ottieni("avvio.linguaggio", "pit"))
+        risultato = dialogo.mostra()
         se non risultato:
             ritorna
         nome, cartella, modello = risultato
         prova:
-            Progetto.nuovo(cartella, nome, modello)
-        eccetto OSError come errore:
+            Progetto.nuovo(cartella, nome, modello, dialogo.lingua)
+        eccetto (OSError, ErroreDiValore) come errore:
             messagebox.showerror("Errore", tipo_testo(errore), parent=se_stesso.radice)
             ritorna
         se_stesso.apri_progetto(cartella)
 
+    definisci _cartella_iniziale(se_stesso):
+        ritorna CARTELLA_PROGETTI se os.path.isdir(CARTELLA_PROGETTI) altrimenti os.path.expanduser("~")
+
+    definisci apri_cartella(se_stesso):
+        """Sceglie la cartella (anche una che non è ancora un progetto)."""
+        cartella = filedialog.askdirectory(parent=se_stesso.radice, initialdir=se_stesso._cartella_iniziale(), title="Apri la cartella di un progetto")
+        se cartella:
+            se_stesso.apri_progetto(cartella)
+
+    definisci apri_percorso(se_stesso, percorso):
+        """Apre quello che arriva da fuori (doppio clic, riga di comando): progetto, cartella o singolo file."""
+        cartella, file = cartella_da_aprire(percorso)
+        se cartella:
+            se_stesso.apri_progetto(cartella)
+        se file:
+            se_stesso.apri_file(file)
+
     definisci apri_progetto(se_stesso, cartella=Nessuno):
         se non cartella:
-            cartella = filedialog.askdirectory(parent=se_stesso.radice, initialdir=CARTELLA_PROGETTI se os.path.isdir(CARTELLA_PROGETTI) altrimenti os.path.expanduser("~"),
-                                               title="Apri la cartella di un progetto")
-        se non cartella:
+            scelto = filedialog.askopenfilename(parent=se_stesso.radice, initialdir=se_stesso._cartella_iniziale(), title="Apri un progetto",
+                                                filetypes=[("Progetto PitStudio", "*.pitprog progetto.rad.json"), ("Tutti i file", "*.*")])
+            se scelto:
+                se_stesso.apri_percorso(scelto)
+            ritorna
+        se os.path.isfile(cartella):
+            se_stesso.apri_percorso(cartella)
             ritorna
         cartella = os.path.abspath(cartella)
         se se_stesso.progetto e se_stesso.progetto.cartella != cartella:
@@ -783,6 +814,7 @@ classe Applicazione:
                 ritorna
         se_stesso.salva_sessione()
         se_stesso.progetto = Progetto(cartella)
+        assicura_file_progetto(cartella, se_stesso.progetto.nome)         # i progetti di prima ricevono il .pitprog alla prima apertura
         se_stesso.storia = Storia(se_stesso.progetto)
         se_stesso.config_.aggiungi_recente(cartella)
         se_stesso.pannello_progetto.imposta_progetto(se_stesso.progetto)
@@ -899,7 +931,7 @@ classe Applicazione:
     definisci imposta_corrente_principale(se_stesso):
         w = se_stesso._scheda_corrente()
         p = se_stesso._percorso_di(w)
-        se p e se_stesso.progetto e se_stesso.progetto.contiene(p) e p.endswith(".pit"):
+        se p e se_stesso.progetto e se_stesso.progetto.contiene(p) e p.endswith((".pit", ".py")):
             se_stesso.progetto.imposta_principale(se_stesso.progetto.relativo(p))
             se_stesso.pannello_progetto.aggiorna()
             se_stesso.info(f"File principale: {se_stesso.progetto.principale}")
@@ -1260,7 +1292,8 @@ classe Applicazione:
         w = se_stesso.apri_file(percorso)
         se isinstance(w, Editor) e nome_funzione:
             w.ricarica_se_cambiato_su_disco()
-            ricerca = w.t.search(f"definisci {nome_funzione}", "1.0", stopindex="end")
+            parola = "def" se w.linguaggio == "py" altrimenti "definisci"
+            ricerca = w.t.search(f"{parola} {nome_funzione}(", "1.0", stopindex="end")
             se ricerca:
                 w.vai_a(int(ricerca.split(".")[0]))
 
@@ -1628,7 +1661,7 @@ classe Applicazione:
         nome = os.path.basename(percorso)
         se_stesso._ultimo_eseguito = os.path.abspath(percorso)
         # la finestra provata ricorda dove l'hai messa (anche quando la prova si riavvia da sola): il file lo scrive lei, vedi form_modello.genera_ui
-        se percorso.endswith(".pit") e os.path.exists(percorso[:-4] + ".form.json"):
+        se percorso.endswith((".pit", ".py")) e os.path.exists(os.path.splitext(percorso)[0] + ".form.json"):
             cartella_pos = os.path.join(os.path.expanduser("~"), ".rad", "anteprima")
             os.makedirs(cartella_pos, exist_ok=Vero)
             os.environ["PITSTUDIO_ANTEPRIMA"] = os.path.join(cartella_pos, hashlib.sha1(os.path.abspath(percorso).lower().encode("utf-8")).hexdigest()[:16] + ".txt")
@@ -1965,7 +1998,7 @@ classe Applicazione:
             destinazione = os.path.join(scelta, f"{esempio['id']}_{n}")
             n += 1
         prova:
-            principale = esempi.copia_esempio(esempio, destinazione)
+            principale = esempi.copia_esempio(esempio, destinazione, se_stesso.config_.ottieni("avvio.linguaggio", "pit"))
         eccetto (OSError, FileExistsError) come errore:
             messagebox.showerror("Esempi", f"Non sono riuscito a copiare l'esempio:{chr(10)}{errore}", parent=se_stesso.radice)
             ritorna Nessuno
@@ -1980,6 +2013,9 @@ classe Applicazione:
 
     definisci apri_esercizi(se_stesso):
         """Apre la finestra degli esercizi. Se non c'è un progetto aperto ne crea uno («Esercizi») dove l'allievo scrive il codice."""
+        se se_stesso.config_.ottieni("avvio.linguaggio", "pit") == "py":
+            messagebox.showinfo("Esercizi", "Gli esercizi in Python arriveranno con la versione 2.51.", parent=se_stesso.radice)
+            ritorna Nessuno
         se non se_stesso.progetto:
             cartella = os.path.join(CARTELLA_PROGETTI, "Esercizi")
             se os.path.exists(os.path.join(cartella, "progetto.rad.json")):
@@ -2282,16 +2318,14 @@ classe Applicazione:
         Ritorna (percorsi, testo_del_rapporto) oppure Nessuno se non è possibile."""
         se percorso è Nessuno:
             percorso = se_stesso._percorso_di(se_stesso._scheda_corrente())
-        se percorso e percorso.lower().endswith(".py"):
-            se_stesso.info("Per convertire in mattonelle un file .py traducilo prima in pytonIta (clic destro → Traduci in pytonIta).")
-            ritorna Nessuno
-        se non percorso o non percorso.lower().endswith(".pit"):
-            se_stesso.info("Seleziona o apri un file .pit da convertire.")
+        da_python = bool(percorso) e percorso.lower().endswith(".py")
+        se non percorso o non percorso.lower().endswith((".pit", ".py")):
+            se_stesso.info("Seleziona o apri un file di codice da convertire.")
             ritorna Nessuno
         percorso = os.path.abspath(percorso)
         w = se_stesso.schede.get(percorso)
         sorgente = w.contenuto() se isinstance(w, Editor) altrimenti open(percorso, encoding="utf-8").read()
-        errore = esecuzione.controlla_sintassi(sorgente, percorso)
+        errore = esecuzione.controlla_sintassi(sorgente, percorso, "py" se da_python altrimenti "pit")
         se errore:
             testo_ = f"Il file ha un errore di sintassi alla riga {errore[0]}: {errore[2]}\nCorreggilo prima di convertire."
             se silenzioso:
@@ -2305,6 +2339,10 @@ classe Applicazione:
         mentre os.path.exists(mattonelle_modello.percorsi_programma(cartella, base)["json"]):
             base = f"{originale}{n}"
             n += 1
+        se da_python:                                   # si passa da pytonIta in memoria; il programma generato torna nella lingua del progetto
+            linguaggio.parole_chiave("")                # prepara il percorso degli strumenti
+            importa py2pit
+            sorgente = py2pit.traduci(sorgente, [])
         programma, rapporto = mattonelle_converti.converti_sorgente(sorgente, base)
         percorsi, avvisi = mattonelle_modello.salva_programma(programma, cartella)
         se_stesso.pannello_progetto.aggiorna()
@@ -2509,7 +2547,7 @@ classe Applicazione:
         carte = tk.Frame(centro, background=c["editor"])
         carte.grid(row=2, column=0, columnspan=2, pady=(28, 6))
         voci = [("nuovo", "Nuovo progetto", "Console, finestra, mattonelle…", se_stesso.nuovo_progetto),
-                ("apri", "Apri progetto", "Riprendi il lavoro in una cartella", se_stesso.apri_progetto),
+                ("apri", "Apri progetto", "Riprendi il lavoro su un progetto", se_stesso.apri_progetto),
                 ("mattonelle", "Programma a mattonelle", "Programma senza scrivere codice", lambda: se_stesso.nuovo_mattonelle()),
                 ("stella", "Galleria di esempi", "Progetti pronti da provare e studiare", lambda: se_stesso.apri_galleria()),
                 ("libro", "Esercizi guidati", "Impara esercitandoti, con controllo automatico", lambda: se_stesso.apri_esercizi()),

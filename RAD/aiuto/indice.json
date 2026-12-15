@@ -190,6 +190,11 @@
   "gruppo": "Programmare"
  },
  {
+  "id": "python",
+  "titolo": "Programmare in Python",
+  "gruppo": "Programmare"
+ },
+ {
   "id": "converti-progetto",
   "titolo": "Convertire un progetto Python",
   "gruppo": "Programmare"

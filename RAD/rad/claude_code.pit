@@ -116,7 +116,11 @@ definisci testo_istruzioni(pitonit):
 definisci _scrivi_claude_md(cartella, pitonit, nome_progetto):
     """Mette (o aggiorna) il blocco di PitStudio in CLAUDE.md, lasciando intatto il resto del file."""
     p = os.path.join(cartella, "CLAUDE.md")
-    blocco = f"{MARCATORE_INIZIO}\n{testo_istruzioni(pitonit).rstrip()}\n{MARCATORE_FINE}\n"
+    istruzioni = testo_istruzioni(pitonit).rstrip()
+    da rad importa linguaggio
+    se linguaggio.di_cartella(cartella) == linguaggio.PY:
+        istruzioni += "\n" + linguaggio.ISTRUZIONI_AI_PYTHON.rstrip()
+    blocco = f"{MARCATORE_INIZIO}\n{istruzioni}\n{MARCATORE_FINE}\n"
     se os.path.exists(p):
         con open(p, encoding="utf-8") come f:
             attuale = f.read()

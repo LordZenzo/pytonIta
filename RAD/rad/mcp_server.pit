@@ -124,6 +124,9 @@ classe ServerMcp:
                              "serverInfo": {"name": "pitstudio", "version": VERSIONE},
                              "instructions": "Strumenti di PitStudio per il progetto «" + se_stesso.ambiente.progetto.nome + "» (programmi in pytonIta, Python con parole chiave italiane): "
                                              "scrivi i .pit con le parole chiave italiane e i nomi predefiniti con trattino basso (tipo_testo, lunghezza_di…); i file *_ui.pit si cambiano con imposta_form."}
+                da rad importa linguaggio
+                se linguaggio.di_cartella(se_stesso.ambiente.progetto.cartella) == linguaggio.PY:
+                    risultato["instructions"] = "Strumenti di PitStudio per il progetto «" + se_stesso.ambiente.progetto.nome + "»." + linguaggio.ISTRUZIONI_AI_PYTHON
             altrimenti_se metodo == "ping":
                 risultato = {}
             altrimenti_se metodo == "tools/list":

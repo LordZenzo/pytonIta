@@ -1,0 +1,152 @@
+"""Il linguaggio dei progetti: «pit» (pytonIta) o «py» (Python classico).
+
+PitStudio genera tutto in pytonIta (finestre, modelli, mattonelle, moduli) e, per i progetti Python, lo converte con lo stesso
+convertitore di «Esporta il progetto come Python» (pitonit/tools/pit2py.py). Il linguaggio sta in progetto.rad.json."""
+importa os
+importa re
+importa json
+importa ast
+importa shutil
+importa tempfile
+
+da rad importa esporta_python
+
+PIT = "pit"
+PY = "py"
+NOMI = {PIT: "pytonIta", PY: "Python"}
+MANIFESTO = "progetto.rad.json"
+# dove il convertitore sceglie il nome mentre il programma gira (_pit_attr): sugli oggetti di tkinter il nome giusto è noto
+PREFERITI = ("place", "configure", "resizable", "pack", "grid", "bind", "title", "geometry", "destroy", "get", "set", "insert", "delete", "after", "update", "focus_set")
+_RE_ATTR = re.compile(r"_pit_attr\(([\w\.\[\]']+), ((?:'\w+', )*'\w+')\)")
+_cache_moduli = {}
+
+ISTRUZIONI_AI_PYTHON = """
+## QUESTO PROGETTO È IN PYTHON (vale più di quanto detto sopra sul linguaggio)
+Il progetto è Python classico, non pytonIta: scrivi file .py con parole chiave e nomi inglesi (def, if, for, print, len, self).
+NON scrivere file .pit e non usare le parole italiane. Le finestre disegnate sono <nome>.form.json + <nome>_ui.py (generato: si cambia con
+imposta_form) + <nome>.py (la logica: classe <Nome>(<Nome>UI), gestori «def nome(self, evento=None)»). I moduli che PitStudio copia
+(grafico.py, fonte_dati.py, stampante.py…) hanno metodi e classi con gli stessi nomi italiani descritti nel manuale.
+Rispondi e commenta comunque in italiano.
+"""
+
+
+definisci di_cartella(cartella):
+    """Il linguaggio del progetto che contiene la cartella (si risale fino a progetto.rad.json); senza progetto: pytonIta."""
+    percorso = os.path.abspath(cartella o ".")
+    mentre Vero:
+        manifesto = os.path.join(percorso, MANIFESTO)
+        se os.path.isfile(manifesto):
+            prova:
+                con open(manifesto, encoding="utf-8") come f:
+                    ritorna PY se json.load(f).get("linguaggio") == PY altrimenti PIT
+            eccetto (OSError, ValueError, AttributeError):
+                ritorna PIT
+        sopra = os.path.dirname(percorso)
+        se sopra == percorso:
+            ritorna PIT
+        percorso = sopra
+
+
+definisci estensione(cartella):
+    ritorna ".py" se di_cartella(cartella) == PY altrimenti ".pit"
+
+
+definisci _pit2py():
+    esporta_python.carica_pit2py()
+    importa pit2py
+    ritorna pit2py
+
+
+definisci pulisci(codice):
+    """Toglie le scelte «a programma avviato» dove il nome giusto è noto (self.pulsante.place invece di _pit_attr(...))."""
+    definisci scegli(m):
+        nomi = re.findall(r"'(\w+)'", m.group(2))
+        per n in PREFERITI:
+            se n in nomi:
+                ritorna m.group(1) + "." + n
+        ritorna m.group(0)
+    codice = _RE_ATTR.sub(scegli, codice)
+    se codice.count("_pit_attr(") == 1:                      # resta solo la definizione: si toglie
+        codice = re.sub(r'def _pit_attr\(oggetto, \*nomi\):\n(?:    .*\n|\n)*?    return getattr\(oggetto, nomi\[-1\]\)\n\n?', "", codice, count=1)
+    ritorna codice
+
+
+definisci converti(testi, contesto=()):
+    """{nome: testo pytonIta} -> {nome: testo Python}. `contesto`: altri testi pytonIta di cui rispettare i nomi."""
+    pit2py = _pit2py()
+    progetto = pit2py.Progetto()
+    tradotti = {}
+    per nome, testo_ in testi.items():
+        tradotti[nome] = pit2py.traduci_parole_chiave(testo_)
+        progetto.aggiungi(ast.parse(tradotti[nome]))
+    per testo_ in contesto:
+        progetto.aggiungi(ast.parse(pit2py.traduci_parole_chiave(testo_)))
+    ritorna {nome: pulisci(pit2py.Convertitore(progetto).converti(t, nome)) per nome, t in tradotti.items()}
+
+
+definisci parole_chiave(codice):
+    """Solo le parole chiave tradotte: ripiego quando il codice ha un errore e non si può convertire tutto."""
+    ritorna _pit2py().traduci_parole_chiave(codice)
+
+
+definisci moduli_in_python(cartella_modelli):
+    """{nome: testo Python} dei moduli che PitStudio copia nei progetti (convertiti tutti insieme, una volta sola)."""
+    sorgenti = {}
+    per nome_file in sorted(os.listdir(cartella_modelli)):
+        se nome_file.endswith(".pit"):
+            con open(os.path.join(cartella_modelli, nome_file), encoding="utf-8") come f:
+                sorgenti[nome_file[:-4]] = f.read()
+    chiave = hash(tuple(sorted(sorgenti.items())))
+    se chiave non in _cache_moduli:
+        _cache_moduli.clear()
+        _cache_moduli[chiave] = converti(sorgenti)
+    ritorna _cache_moduli[chiave]
+
+
+definisci converti_cartella(origine, destinazione, solo_nuovi=Falso):
+    """Un progetto (o dei file) pytonIta diventa Python in `destinazione` (anche non vuota: i file si aggiungono).
+    Ritorna i percorsi relativi scritti; il manifesto, se c'è, prende il linguaggio e il file principale Python."""
+    scritti = []
+    con tempfile.TemporaryDirectory() come temporanea:
+        uscita = os.path.join(temporanea, "py")
+        risultato = esporta_python.esporta(origine, uscita)
+        se risultato["errori"]:
+            solleva ErroreDiValore("Conversione in Python non riuscita: " + "; ".join(f"{f}: {m}" per f, m in risultato["errori"]))
+        da_saltare = {"CONVERSIONE.md", "LEGGIMI.txt", "installa_librerie.bat", "installa_librerie.sh"}
+        per radice, cartelle, file_ in os.walk(uscita):
+            per nome in file_:
+                relativo = os.path.relpath(os.path.join(radice, nome), uscita)
+                se relativo in da_saltare:
+                    continua
+                arrivo = os.path.join(destinazione, relativo)
+                se solo_nuovi e os.path.exists(arrivo):        # quello che c'è già (moduli, database) non si tocca
+                    continua
+                os.makedirs(os.path.dirname(arrivo), exist_ok=Vero)
+                se nome.endswith(".py"):
+                    con open(os.path.join(radice, nome), encoding="utf-8") come f:
+                        codice = pulisci(f.read())
+                    con open(arrivo, "w", encoding="utf-8", newline="\n") come f:
+                        f.write(codice)
+                altrimenti:
+                    shutil.copyfile(os.path.join(radice, nome), arrivo)
+                scritti.append(relativo)
+    per radice, cartelle, file_ in os.walk(origine):          # i disegni dei progettisti (il convertitore li scarta) si copiano
+        per nome in file_:
+            se nome.endswith((".form.json", ".mattonelle.json")):
+                relativo = os.path.relpath(os.path.join(radice, nome), origine)
+                arrivo = os.path.join(destinazione, relativo)
+                se non (solo_nuovi e os.path.exists(arrivo)):
+                    os.makedirs(os.path.dirname(arrivo), exist_ok=Vero)
+                    shutil.copyfile(os.path.join(radice, nome), arrivo)
+                    scritti.append(relativo)
+    manifesto = os.path.join(origine, MANIFESTO)
+    se os.path.isfile(manifesto):
+        con open(manifesto, encoding="utf-8") come f:
+            dati = json.load(f)
+        dati["linguaggio"] = PY
+        principale = dati.get("principale") o ""
+        se principale.endswith(".pit"):
+            dati["principale"] = principale[:-4] + ".py"
+        con open(os.path.join(destinazione, MANIFESTO), "w", encoding="utf-8", newline="\n") come f:
+            json.dump(dati, f, ensure_ascii=Falso, indent=2)
+    ritorna scritti

@@ -9,7 +9,7 @@ importa json
 importa os
 importa re
 
-da rad importa versioni
+da rad importa linguaggio, versioni
 
 # --------------------------------------------------------------------------- forme e categorie
 # forma: cappello (inizio di una pila) | istruzione | blocco (contiene altre mattonelle) |
@@ -1255,13 +1255,26 @@ SUFFISSO = ".mattonelle.json"
 
 definisci percorsi_programma(cartella, nome):
     base = nome.lower()
-    ritorna {"json": os.path.join(cartella, base + SUFFISSO), "codice": os.path.join(cartella, base + ".pit")}
+    est = linguaggio.estensione(cartella)
+    ritorna {"json": os.path.join(cartella, base + SUFFISSO), "codice": os.path.join(cartella, base + est)}
+
+
+definisci genera_nel_linguaggio(programma, cartella):
+    """(codice, avvisi) nel linguaggio del progetto: per Python si converte quello che genera genera_codice."""
+    codice, avvisi = genera_codice(programma)
+    se linguaggio.di_cartella(cartella) == linguaggio.PY:
+        prova:
+            codice = linguaggio.converti({"programma": codice})["programma"]
+        eccetto SyntaxError come errore:                # un pezzo scritto a mano è sbagliato: il file si scrive lo stesso, con l'avviso
+            codice = linguaggio.parole_chiave(codice)
+            avvisi = tipo_lista(avvisi) + [f"Errore di sintassi nel codice scritto a mano (riga {errore.lineno}): {errore.msg}"]
+    ritorna codice, avvisi
 
 
 definisci salva_programma(programma, cartella):
-    """Scrive nome.mattonelle.json e nome.pit. Ritorna ((percorsi), avvisi)."""
+    """Scrive nome.mattonelle.json e nome.pit (nome.py in un progetto Python). Ritorna ((percorsi), avvisi)."""
     p = percorsi_programma(cartella, programma.nome)
-    codice, avvisi = genera_codice(programma)
+    codice, avvisi = genera_nel_linguaggio(programma, cartella)
     con open(p["json"], "w", encoding="utf-8") come f:
         f.write(programma.a_json())
     con open(p["codice"], "w", encoding="utf-8", newline="\n") come f:

@@ -123,6 +123,11 @@ def registra_estensione(cartella, con_rad):
         rad = os.path.join(cartella, "PitStudio.exe")
         imposta(base + r"\shell\modifica", "Modifica con PitStudio")
         imposta(base + r"\shell\modifica\command", '"%s" "%%1"' % rad)
+        progetto = r"Software\Classes\PitStudio.Progetto"
+        imposta(r"Software\Classes\.pitprog", "PitStudio.Progetto")
+        imposta(progetto, "Progetto PitStudio")
+        imposta(progetto + r"\DefaultIcon", os.path.join(cartella, "rad.ico"))
+        imposta(progetto + r"\shell\open\command", '"%s" "%%1"' % rad)
     try:
         ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)
     except Exception:
@@ -181,6 +186,8 @@ definisci principale():
     togli_dal_path()
     rimuovi_chiave(r"Software\Classes\.pit")
     rimuovi_chiave(r"Software\Classes\Pitonit.Programma")
+    rimuovi_chiave(r"Software\Classes\.pitprog")
+    rimuovi_chiave(r"Software\Classes\PitStudio.Progetto")
     rimuovi_chiave(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\pytonIta")
     menu = os.path.join(os.environ["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "pytonIta")
     desktop = os.path.join(os.environ["USERPROFILE"], "Desktop", "PitStudio.lnk")

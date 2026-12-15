@@ -2,6 +2,8 @@
 importa json
 importa os
 importa shutil
+importa tempfile
+da rad importa linguaggio
 
 CARTELLA_ESEMPI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "esempi")
 ORDINE_CATEGORIE = ["Console", "Finestre", "Database", "Web"]
@@ -39,11 +41,17 @@ definisci not_file(p):
     ritorna non os.path.isfile(p)
 
 
-definisci copia_esempio(esempio, destinazione):
+definisci copia_esempio(esempio, destinazione, lingua="pit"):
     """Copia l'esempio in una nuova cartella (che non deve esistere già con dei file dentro). Ritorna il percorso del file principale."""
     se os.path.exists(destinazione) e os.listdir(destinazione):
         solleva FileExistsError("La cartella esiste già e non è vuota: " + destinazione)
-    shutil.copytree(esempio["cartella"], destinazione, dirs_exist_ok=Vero, ignore=shutil.ignore_patterns("esempio.json", "__pycache__", ".rad"))
+    se lingua == "py":
+        con tempfile.TemporaryDirectory() come temporanea:
+            shutil.copytree(esempio["cartella"], temporanea, dirs_exist_ok=Vero, ignore=shutil.ignore_patterns("esempio.json", "__pycache__", ".rad"))
+            os.makedirs(destinazione, exist_ok=Vero)
+            linguaggio.converti_cartella(temporanea, destinazione)
+    altrimenti:
+        shutil.copytree(esempio["cartella"], destinazione, dirs_exist_ok=Vero, ignore=shutil.ignore_patterns("esempio.json", "__pycache__", ".rad"))
     manifesto = os.path.join(destinazione, "progetto.rad.json")
     prova:
         con open(manifesto, encoding="utf-8") come f:
@@ -53,4 +61,7 @@ definisci copia_esempio(esempio, destinazione):
             json.dump(d, f, indent=2, ensure_ascii=Falso)
     eccetto (OSError, ValueError):
         passa
-    ritorna os.path.join(destinazione, esempio["principale"])
+    principale = esempio["principale"]
+    se lingua == "py" e principale.endswith(".pit"):
+        principale = principale[:-4] + ".py"
+    ritorna os.path.join(destinazione, principale)

@@ -1,0 +1,107 @@
+"""Progetti Python: ogni modello di progetto e una finestra con tutti i componenti generano Python che gira."""
+importa sys, os, tempfile, subprocess, glob
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa py_compile
+da rad importa form_modello, linguaggio
+da rad.progetto importa Progetto, MODELLI
+da rad.form_modello importa Form
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+definisci controlla_cartella(cartella, nome):
+    per p in glob.glob(os.path.join(cartella, "**", "*.py"), recursive=Vero):
+        prova:
+            py_compile.compile(p, doraise=Vero)
+        eccetto py_compile.PyCompileError come errore:
+            verifica(Falso, f"{nome}: {os.path.basename(p)} non compila: {errore}")
+    verifica(non glob.glob(os.path.join(cartella, "**", "*.pit"), recursive=Vero), f"{nome}: restano file .pit")
+
+
+per modello in MODELLI:
+    se modello.startswith("mattonelle"):
+        continua                                   # provate a parte
+    cartella = os.path.join(tempfile.mkdtemp(), "p")
+    prova:
+        p = Progetto.nuovo(cartella, "Prova", modello, lingua="py")
+    eccetto Eccezione come errore:
+        verifica(Falso, f"{modello}: {tipo_di(errore).__name__}: {errore}")
+        continua
+    verifica(linguaggio.di_cartella(cartella) == "py", f"{modello}: il progetto è Python")
+    verifica(p.manifesto.get("principale", "").endswith(".py"), f"{modello}: principale {p.manifesto.get('principale')}")
+    controlla_cartella(cartella, modello)
+
+# una finestra con un componente per ogni tipo, avviata con Python normale
+cartella = os.path.join(tempfile.mkdtemp(), "t")
+Progetto.nuovo(cartella, "Tutto", "console", lingua="py")
+f = Form("Tutti", "Tutti")
+f.larghezza, f.altezza = 900, 700
+i = 0
+per tipo in form_modello.ORDINE_PALETTE:
+    se tipo == "FonteDati":
+        continua
+    f.aggiungi(tipo, 10 + (i % 4) * 200, 10 + (i // 4) * 80)
+    i += 1
+f.aggiungi("Pulsante", 700, 650, nome="premi", al_clic="al_premi")
+f.aggiungi("Grafico", 400, 400, nome="grafico_serie", dati=["Gen=1;2"], serie=["a", "b"], unita="€", al_clic="su_voce")
+f.aggiungi("CampoTesto", 10, 650, nome="numero", frecce=Vero)
+scritti = form_modello.salva_form(f, cartella)
+verifica(os.path.exists(os.path.join(cartella, "tutti_ui.py")) e os.path.exists(os.path.join(cartella, "tutti.py")), "file .py della finestra")
+logica = open(os.path.join(cartella, "tutti.py"), encoding="utf-8").read()
+verifica("def al_premi(self" in logica e "class Tutti(TuttiUI)" in logica, "logica in Python")
+f.aggiungi("Pulsante", 600, 650, nome="altro", al_clic="al_altro")
+form_modello.salva_form(f, cartella)
+verifica("def al_altro(self, evento=None)" in open(os.path.join(cartella, "tutti.py"), encoding="utf-8").read(), "il gestore nuovo si aggiunge in Python")
+controlla_cartella(cartella, "tutti")
+prova_py = os.path.join(cartella, "_prova.py")
+open(prova_py, "w", encoding="utf-8").write("import os, sys, tkinter as tk\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nimport tutti\nr = tk.Tk(); a = tutti.Tutti(r); r.update(); r.update(); a.premi.invoke(); r.update(); print('OK'); r.destroy()\n")
+u = subprocess.run([sys.executable, "-W", "ignore", prova_py], capture_output=Vero, text=Vero, encoding="utf-8", errors="replace", cwd=cartella, timeout=120)
+verifica("OK" in u.stdout, "la finestra Python si apre: " + u.stderr[-1500:])
+verifica("Traceback" non in u.stderr, "senza errori: " + u.stderr[-1500:])
+
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")
+
+# ---------------------------------------------------------------- finestra da modello, rinomina, esempio, dialoghi
+da rad importa modelli_finestra, esempi
+cartella = os.path.join(tempfile.mkdtemp(), "m")
+p = Progetto.nuovo(cartella, "Modelli", "finestra", lingua="py")
+per modello in modelli_finestra.MODELLI:
+    chiave = modello se isinstance(modello, str) altrimenti modello[0]
+    nome = "F" + chiave.capitalize()
+    prova:
+        r = modelli_finestra.crea(chiave, nome, cartella)
+        verifica(r["logica"].endswith(".py") e os.path.exists(r["logica"]), f"modello {chiave}: logica .py")
+    eccetto Eccezione come errore:
+        verifica(Falso, f"modello {chiave}: {tipo_di(errore).__name__}: {errore}")
+controlla_cartella(cartella, "modelli")
+verifica(lunghezza_di(p.gruppo_finestra("principale.py")) == 3, "i tre file della finestra Python sono un gruppo")
+p.rinomina_finestra("principale.py", "Casa")
+verifica(os.path.exists(os.path.join(cartella, "casa.py")) e "from casa_ui import CasaUI" in open(os.path.join(cartella, "casa.py"), encoding="utf-8").read(), "rinomina in Python")
+per esempio in esempi.elenco_esempi():
+    destinazione = os.path.join(tempfile.mkdtemp(), "e")
+    prova:
+        principale = esempi.copia_esempio(esempio, destinazione, "py")
+        verifica(principale.endswith(".py") e os.path.exists(principale), f"esempio {esempio['titolo']}: {principale}")
+        controlla_cartella(destinazione, esempio["titolo"])
+    eccetto Eccezione come errore:
+        verifica(Falso, f"esempio {esempio['titolo']}: {tipo_di(errore).__name__}: {errore}")
+
+stampa("PARTE 2 FALLITA:" se errori altrimenti "parte 2 superata", errori se errori altrimenti "")
+
+# un progetto Python appena creato non va «aggiornato» e i suoi moduli risultano aggiornati
+da rad importa aggiorna_1x, moduli_modelli
+cartella = os.path.join(tempfile.mkdtemp(), "g")
+p = Progetto.nuovo(cartella, "Fresco", "finestra", lingua="py")
+f = Form("Grafici", "Grafici")
+f.aggiungi("Grafico", 10, 10)
+form_modello.salva_form(f, cartella)
+verifica(non aggiorna_1x.serve_aggiornamento(cartella), "nessun aggiornamento 1.x proposto")
+stati = moduli_modelli.stati_del_progetto(cartella)
+verifica(stati e all(s["stato"] == "aggiornato" per s in stati), f"moduli aggiornati: {stati}")
+stampa("PARTE 3 FALLITA:" se errori altrimenti "parte 3 superata", errori se errori altrimenti "")

@@ -1,0 +1,41 @@
+"""Gli esempi copiati in Python partono davvero (finestre chiuse da sole, domande con risposte finte, server web solo importati)."""
+importa sys, os, tempfile, subprocess
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+da rad importa esempi
+
+AVVIO = """
+import sys, runpy, builtins, tkinter as tk
+risposte = iter(["5", "3", "q", "", "esci", "no", "0"] * 20)
+builtins.input = lambda *a: next(risposte)
+tk.Tk.mainloop = lambda self, *a: (self.update(), self.update())
+try:
+    import server_web
+    server_web.avvia = lambda *a, **k: None
+    for nome in dir(server_web):
+        oggetto = getattr(server_web, nome)
+        if isinstance(oggetto, type) and hasattr(oggetto, "avvia"):
+            oggetto.avvia = lambda *a, **k: None
+except ImportError:
+    pass
+sys.path.insert(0, ".")
+try:
+    programma = sys.argv[1]; sys.argv = [programma]
+    runpy.run_path(programma, run_name="__main__")
+except (StopIteration, SystemExit):
+    pass
+print("FINITO")
+"""
+errori = []
+per esempio in esempi.elenco_esempi():
+    destinazione = os.path.join(tempfile.mkdtemp(), "e")
+    principale = esempi.copia_esempio(esempio, destinazione, "py")
+    prova:
+        u = subprocess.run([sys.executable, "-W", "ignore", "-c", AVVIO, principale], capture_output=Vero, text=Vero, encoding="utf-8", errors="replace",
+                           cwd=destinazione, timeout=40, input="")
+        se "FINITO" non in u.stdout o "Traceback" in u.stderr:
+            errori.append(esempio["titolo"])
+            stampa("ERRORE:", esempio["titolo"], u.stderr[-900:])
+    eccetto subprocess.TimeoutExpired:
+        errori.append(esempio["titolo"])
+        stampa("ERRORE: non finisce:", esempio["titolo"])
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")

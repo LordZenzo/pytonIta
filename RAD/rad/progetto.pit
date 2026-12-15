@@ -5,13 +5,15 @@ importa re
 importa shutil
 importa subprocess
 importa sys
+importa tempfile
 importa time
 importa tkinter come tk
 da tkinter importa ttk, messagebox, simpledialog, filedialog
 
-da rad importa form_modello, moduli_modelli, piattaforma, stile, versioni
+da rad importa form_modello, linguaggio, moduli_modelli, piattaforma, stile, versioni
 
 NOME_MANIFESTO = "progetto.rad.json"
+ESTENSIONE_PROGETTO = ".pitprog"          # il file da doppio clic: non contiene dati, dice solo «questa cartella è un progetto»
 IGNORA = {"__pycache__", ".git", ".rad", ".claude", ".idea", ".vscode", "node_modules"}
 ESTENSIONI_CODICE = {".pit"}
 ESTENSIONI_IMMAGINE = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp", ".tif", ".tiff"}
@@ -309,6 +311,51 @@ definisci _unisci(cartella_, nome):
     ritorna cartella_ + "/" + nome se cartella_ altrimenti nome
 
 
+definisci file_di_progetto(cartella):
+    """Il percorso del file .pitprog della cartella, oppure Nessuno."""
+    prova:
+        nomi = sorted(n per n in os.listdir(cartella) se n.lower().endswith(ESTENSIONE_PROGETTO))
+    eccetto OSError:
+        ritorna Nessuno
+    ritorna os.path.join(cartella, nomi[0]) se nomi altrimenti Nessuno
+
+
+definisci assicura_file_progetto(cartella, nome=""):
+    """Crea Nome.pitprog se la cartella non ne ha già uno. In una cartella di sola lettura non fa niente."""
+    esistente = file_di_progetto(cartella)
+    se esistente:
+        ritorna esistente
+    nome = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", nome o os.path.basename(os.path.abspath(cartella))).strip(" .") o "progetto"
+    percorso = os.path.join(cartella, nome + ESTENSIONE_PROGETTO)
+    prova:
+        con open(percorso, "w", encoding="utf-8", newline="\n") come f:
+            f.write("File di progetto di PitStudio: aprilo con un doppio clic.\n")
+    eccetto OSError:
+        ritorna Nessuno
+    ritorna percorso
+
+
+definisci cartella_da_aprire(percorso):
+    """Che cosa aprire per un percorso ricevuto (riga di comando, finestra «Apri»): (cartella del progetto o Nessuno, file o Nessuno).
+
+    Una cartella, un .pitprog o progetto.rad.json aprono il progetto; un altro file apre il progetto che lo contiene, se c'è, e il file."""
+    percorso = os.path.abspath(percorso)
+    se os.path.isdir(percorso):
+        ritorna percorso, Nessuno
+    se non os.path.isfile(percorso):
+        ritorna Nessuno, Nessuno
+    cartella = os.path.dirname(percorso)
+    se percorso.lower().endswith(ESTENSIONE_PROGETTO) o os.path.basename(percorso).lower() == NOME_MANIFESTO:
+        ritorna cartella, Nessuno
+    mentre Vero:
+        se os.path.exists(os.path.join(cartella, NOME_MANIFESTO)):
+            ritorna cartella, percorso
+        sopra = os.path.dirname(cartella)
+        se sopra == cartella:
+            ritorna Nessuno, percorso
+        cartella = sopra
+
+
 definisci tipo_file(percorso):
     """Categoria di un file: codice, form, immagine, json, tabella, testo, binario."""
     nome = os.path.basename(percorso).lower()
@@ -401,13 +448,20 @@ classe Progetto:
 
     # --- creazione
     @staticmethod
-    definisci nuovo(cartella, nome, modello="console"):
+    definisci nuovo(cartella, nome, modello="console", lingua="pit"):
         os.makedirs(cartella, exist_ok=Vero)
         se os.path.exists(os.path.join(cartella, NOME_MANIFESTO)):
             solleva FileEsistente("esiste già un progetto in questa cartella")
+        se lingua == linguaggio.PY e modello != "python":          # il modello nasce in pytonIta e si converte
+            con tempfile.TemporaryDirectory() come temporanea:
+                Progetto.nuovo(temporanea, nome, modello)
+                linguaggio.converti_cartella(temporanea, cartella)
+            assicura_file_progetto(cartella, nome)
+            ritorna Progetto(cartella)
         p = Progetto(cartella)
         p.manifesto = {"nome": nome, "principale": "", "descrizione": "", "argomenti": "",
-                       "creato": time.strftime("%Y-%m-%d %H:%M"), "modello": modello, **versioni.versioni_attuali()}
+                       "creato": time.strftime("%Y-%m-%d %H:%M"), "modello": modello,
+                       "linguaggio": linguaggio.PY se modello == "python" altrimenti linguaggio.PIT, **versioni.versioni_attuali()}
         se modello == "console":
             p.crea_file("principale.pit", PROGRAMMA_CONSOLE.format(nome=nome))
             p.manifesto["principale"] = "principale.pit"
@@ -447,6 +501,7 @@ classe Progetto:
         se non os.path.exists(p.assoluto("LEGGIMI.md")):
             p.crea_file("LEGGIMI.md", f"# {nome}\n\nProgetto creato con PitStudio.\n")
         p.salva_manifesto()
+        assicura_file_progetto(cartella, nome)
         ritorna p
 
     # --- file
@@ -498,10 +553,10 @@ classe Progetto:
         cartella_, nome = os.path.split(relativo.replace("\\", "/"))
         se nome.endswith(".form.json"):
             base = nome[:-len(".form.json")]
-        altrimenti_se nome.endswith("_ui.pit"):
-            base = nome[:-len("_ui.pit")]
-        altrimenti_se nome.endswith(".pit"):
-            base = nome[:-len(".pit")]
+        altrimenti_se nome.endswith(("_ui.pit", "_ui.py")):
+            base = nome.rsplit(".", 1)[0][:-3]
+        altrimenti_se nome.endswith((".pit", ".py")):
+            base = nome.rsplit(".", 1)[0]
         altrimenti:
             ritorna Nessuno
         se base e os.path.exists(se_stesso.assoluto(_unisci(cartella_, base + ".form.json"))):
@@ -514,9 +569,10 @@ classe Progetto:
         se non b:
             ritorna []
         cartella_, base = b
+        est = linguaggio.estensione(se_stesso.cartella)
         voci = [(_unisci(cartella_, base + ".form.json"), "il disegno"),
-                (_unisci(cartella_, base + "_ui.pit"), "il codice dell'aspetto (si rigenera dal disegno)"),
-                (_unisci(cartella_, base + ".pit"), "il codice della finestra (il tuo)")]
+                (_unisci(cartella_, base + "_ui" + est), "il codice dell'aspetto (si rigenera dal disegno)"),
+                (_unisci(cartella_, base + est), "il codice della finestra (il tuo)")]
         trovate = [(r, d) per r, d in voci se os.path.exists(se_stesso.assoluto(r))]
         ritorna trovate se lunghezza_di(trovate) >= 2 altrimenti []
 
@@ -536,7 +592,7 @@ classe Progetto:
         se nuova_base == vecchia_base:
             solleva ErroreDiValore("Il nome è lo stesso.")
         coppie = []
-        per suffisso in (".form.json", "_ui.pit", ".pit"):
+        per suffisso in (".form.json", "_ui" + linguaggio.estensione(se_stesso.cartella), linguaggio.estensione(se_stesso.cartella)):
             v = _unisci(cartella_, vecchia_base + suffisso)
             se os.path.exists(se_stesso.assoluto(v)):
                 n = _unisci(cartella_, nuova_base + suffisso)
@@ -694,7 +750,8 @@ classe DialogoGruppoFinestra(tk.Toplevel):
 definisci nomi_moduli_pitstudio():
     """I nomi (minuscoli) dei moduli che PitStudio copia nei progetti: quelli della cartella dei modelli di codice."""
     prova:
-        ritorna {n.lower() per n in os.listdir(form_modello.CARTELLA_MODELLI) se n.lower().endswith(".pit")}
+        nomi = {n.lower() per n in os.listdir(form_modello.CARTELLA_MODELLI) se n.lower().endswith(".pit")}
+        ritorna nomi | {n[:-4] + ".py" per n in nomi}
     eccetto OSError:
         ritorna set()
 
@@ -777,7 +834,7 @@ classe PannelloProgetto(tk.Frame):
         per n in sorted(file_):
             se n.endswith(".form.json"):
                 base = n[:-len(".form.json")]
-                membri = [x per x in (base + ".form.json", base + "_ui.pit", base + ".pit") se x in file_]
+                membri = [x per x in (base + ".form.json", base + "_ui.pit", base + ".pit", base + "_ui.py", base + ".py") se x in file_]
                 se base e lunghezza_di(membri) >= 2:
                     per x in membri:
                         gruppi[x] = (base, membri)
@@ -895,7 +952,7 @@ classe PannelloProgetto(tk.Frame):
         se non se_stesso.progetto:
             ritorna
         cartella = se_stesso._cartella_di_destinazione()
-        nome_ = nome_ o simpledialog.askstring("Nuovo file", "Nome del file (es. modulo.pit):", parent=se_stesso)
+        nome_ = nome_ o simpledialog.askstring("Nuovo file", f"Nome del file (es. modulo{linguaggio.estensione(se_stesso.progetto.cartella)}):", parent=se_stesso)
         se non nome_:
             ritorna
         rel = f"{cartella}/{nome_}" se cartella altrimenti nome_

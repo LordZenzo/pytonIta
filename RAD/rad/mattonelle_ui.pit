@@ -5,7 +5,7 @@ importa tkinter come tk
 da tkinter importa ttk, messagebox, simpledialog
 
 da rad.mattonelle_modello importa (CATEGORIE, ORDINE_CATEGORIE, PREFERITE_PER_CATEGORIA, TIPI, Mattonella, Radice, Area,
-                                   Programma, definizione, genera_codice, salva_programma, percorsi_programma,
+                                   Programma, definizione, genera_nel_linguaggio, salva_programma, percorsi_programma,
                                    SUFFISSO, nome_variabile_valido, collega_pila, FORME_VALORE)
 da rad.mattonelle_disegno importa Disegnatore, scurisci, schiarisci
 da rad.editor importa Editor
@@ -1198,7 +1198,7 @@ classe EditorMattonelle(tk.Frame):
     definisci _aggiorna_codice(se_stesso):
         se_stesso._lavoro = Nessuno
         prova:
-            codice, avvisi = genera_codice(se_stesso.programma)
+            codice, avvisi = genera_nel_linguaggio(se_stesso.programma, se_stesso.cartella)
         eccetto Eccezione come errore:
             codice, avvisi = f"# errore nella generazione: {errore}\n", []
         t = se_stesso.codice.t

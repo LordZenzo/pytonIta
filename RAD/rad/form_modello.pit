@@ -8,6 +8,7 @@ importa sys
 
 da rad importa versioni
 da rad importa moduli_modelli
+da rad importa linguaggio
 
 # il motore della disposizione a griglia sta con i modelli di codice (ne esiste una copia nei progetti che lo usano): qui serve per calcolare le posizioni
 _CARTELLA_MODELLI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modelli_codice")
@@ -1708,9 +1709,30 @@ definisci aggiorna_logica(form, sorgente):
 # --------------------------------------------------------------------------- file
 definisci percorsi_form(cartella, nome_form):
     base = nome_form.lower()
+    est = linguaggio.estensione(cartella)
     ritorna {"json": os.path.join(cartella, base + ".form.json"),
-             "ui": os.path.join(cartella, nome_file_ui(nome_form) + ".pit"),
-             "logica": os.path.join(cartella, base + ".pit")}
+             "ui": os.path.join(cartella, nome_file_ui(nome_form) + est),
+             "logica": os.path.join(cartella, base + est)}
+
+
+definisci aggiorna_logica_py(form, sorgente):
+    """Come aggiorna_logica, per un progetto Python."""
+    presenti = set(re.findall(r"^\s+def\s+(\w+)\s*\(", sorgente, re.M))
+    nuovi = []
+    visti = set()
+    per comp, k, nome_fn in form.eventi():
+        se nome_fn non in presenti e nome_fn non in visti:
+            visti.add(nome_fn)
+            nuovi.append(f"    def {nome_fn}(self, evento=None):\n"
+                         f"        # {comp.nome}: {proprieta_di(comp.tipo)[k][2]}\n"
+                         f"        pass\n")
+    se non nuovi:
+        ritorna sorgente
+    blocco = "\n" + "\n".join(nuovi)
+    m = re.search(r'^if __name__ == ["\']__main__["\']:', sorgente, re.M)
+    se m:
+        ritorna sorgente[:m.start()].rstrip() + "\n" + blocco + "\n\n" + sorgente[m.start():]
+    ritorna sorgente.rstrip() + "\n" + blocco
 
 
 CARTELLA_MODELLI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modelli_codice")
@@ -1774,8 +1796,18 @@ definisci salva_form(form, cartella):
     con open(p["json"], "w", encoding="utf-8") come f:
         f.write(form.a_json())
     scritti.append(p["json"])
+    ui, logica = genera_ui_completa(form), genera_logica(form)
+    python = p["ui"].endswith(".py")
+    se python:                                          # progetto Python: stesso codice, convertito (con i nomi dei moduli)
+        con open(MODELLO_ASPETTO, encoding="utf-8") come f:
+            contesto = [f.read()]
+        per nome_modulo in moduli_modelli.MODULI:
+            con open(os.path.join(CARTELLA_MODELLI, nome_modulo + ".pit"), encoding="utf-8") come f:
+                contesto.append(f.read())
+        convertiti = linguaggio.converti({"ui": ui, "logica": logica}, contesto)
+        ui, logica = convertiti["ui"], convertiti["logica"]
     con open(p["ui"], "w", encoding="utf-8", newline="\n") come f:
-        f.write(genera_ui_completa(form))
+        f.write(ui)
     scritti.append(p["ui"])
     se form.aspetto != "classico":
         copia_aspetto(cartella, scritti)
@@ -1796,14 +1828,14 @@ definisci salva_form(form, cartella):
     se os.path.exists(p["logica"]):
         con open(p["logica"], encoding="utf-8") come f:
             attuale = f.read()
-        nuovo = aggiorna_logica(form, attuale)
+        nuovo = aggiorna_logica_py(form, attuale) se python altrimenti aggiorna_logica(form, attuale)
         se nuovo != attuale:
             con open(p["logica"], "w", encoding="utf-8", newline="\n") come f:
                 f.write(nuovo)
             scritti.append(p["logica"])
     altrimenti:
         con open(p["logica"], "w", encoding="utf-8", newline="\n") come f:
-            f.write(genera_logica(form))
+            f.write(logica)
         scritti.append(p["logica"])
     ritorna scritti
 

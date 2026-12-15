@@ -1,0 +1,59 @@
+"""Il file Nome.pitprog: nasce col progetto (o alla prima apertura), si apre quello, non finisce nell'esportazione."""
+importa sys, os, tempfile, shutil, glob
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad.config importa Configurazione
+da rad.finestra importa Applicazione
+da rad.progetto importa Progetto, assicura_file_progetto, cartella_da_aprire, file_di_progetto
+da rad importa esporta_python
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+base = tempfile.mkdtemp()
+per lingua in ("pit", "py"):
+    c = os.path.join(base, lingua)
+    Progetto.nuovo(c, 'Conti: "2026"?', "finestra", lingua)
+    trovati = glob.glob(os.path.join(c, "*.pitprog"))
+    verifica(lunghezza_di(trovati) == 1 e os.path.basename(trovati[0]) == "Conti_ _2026__.pitprog", f"{lingua}: {trovati}")
+    verifica(cartella_da_aprire(trovati[0]) == (c, Nessuno), "il .pitprog apre il progetto")
+    verifica(cartella_da_aprire(os.path.join(c, "progetto.rad.json")) == (c, Nessuno), "anche il manifesto")
+    principale = os.path.join(c, "principale." + lingua)
+    verifica(cartella_da_aprire(principale) == (c, principale), "un file di codice apre il suo progetto e se stesso")
+    verifica(cartella_da_aprire(c) == (c, Nessuno), "la cartella")
+    assicura_file_progetto(c, "altro")
+    verifica(lunghezza_di(glob.glob(os.path.join(c, "*.pitprog"))) == 1, "non se ne crea un secondo")
+
+solo = os.path.join(base, "solo.pit")
+open(solo, "w").write("stampa(1)\n")
+verifica(cartella_da_aprire(solo) == (Nessuno, solo), "file fuori dai progetti")
+verifica(cartella_da_aprire(os.path.join(base, "non_esiste")) == (Nessuno, Nessuno), "percorso inesistente")
+
+destinazione = os.path.join(base, "esportato")
+esporta_python.esporta(os.path.join(base, "pit"), destinazione)
+verifica(non glob.glob(os.path.join(destinazione, "*.pitprog")), "l'esportazione non lo porta con sé")
+
+radice = tk.Tk()
+radice.withdraw()
+app = Applicazione(radice, Configurazione(os.path.join(base, "config.json")))
+vecchio = os.path.join(base, "pit")
+os.remove(file_di_progetto(vecchio))
+app.apri_percorso(os.path.join(vecchio, "principale.pit"))
+radice.update()
+verifica(app.progetto e app.progetto.cartella == vecchio, "doppio clic su un file: si apre il progetto")
+verifica(os.path.join(vecchio, "principale.pit") in app.schede, "e il file")
+verifica(file_di_progetto(vecchio) è non Nessuno, "il progetto di prima riceve il .pitprog")
+app.apri_percorso(file_di_progetto(os.path.join(base, "py")))
+radice.update()
+verifica(app.progetto.cartella == os.path.join(base, "py"), "doppio clic sul .pitprog")
+app.apri_percorso(solo)
+radice.update()
+verifica(solo in app.schede, "file da solo")
+radice.destroy()
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")
