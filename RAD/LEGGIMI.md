@@ -16,6 +16,11 @@ PitStudio è scritto in pytonIta (file `.pit`) e gira con l'interprete `pitonit`
 | **Assistente AI** | chat con Claude che *usa l'ambiente*: legge e scrive file, modifica il codice, controlla la sintassi, esegue i programmi, apre file, disegna finestre nel progettista, esplora le librerie italiane. Conferme configurabili prima di scrivere/eseguire |
 | **Impostazioni** | tutto è configurabile (Strumenti → Impostazioni): editor, tema (scuro/chiaro + colori personalizzati), esecuzione, AI, scorciatoie. Salvate in `~\.rad\config.json` |
 
+## Novità della 2.52
+
+- **«Crea l'eseguibile» con la percentuale:** la barra mostra l'avanzamento (indicativo) e la fase in corso; è piena solo se la costruzione riesce, vuota se fallisce o la fermi. Dalla seconda volta la stima usa le durate misurate.
+- **PyInstaller condiviso:** si installa una volta sola per tutti i progetti (in `~\.rad\costruzione\pyinstaller`); le librerie del progetto si reinstallano solo se `requirements.txt` cambia. Spariscono i WARNING di pip.
+
 ## Novità della 2.51
 
 - **Chat dell'assistente:** nell'intestazione c'è la casella del **fornitore** (Claude, Gemini, DeepSeek, OpenAI, OpenRouter, Ollama), prima di quella del modello. La scelta si salva e resta alla riapertura.
