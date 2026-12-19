@@ -678,6 +678,10 @@ classe Editor(tk.Frame):
             se_stesso.t.tag_add("riga_corrente", "insert linestart", "insert lineend+1c")
             se_stesso.t.tag_lower("riga_corrente")
 
+    # quanti caratteri si guardano, al massimo, per trovare la parentesi compagna (in un file con righe lunghissime, come un JSON su una riga,
+    # cercarla fino in fondo bloccava l'editor)
+    LIMITE_PARENTESI = 20000
+
     definisci _evidenzia_parentesi(se_stesso):
         t = se_stesso.t
         t.tag_remove("parentesi", "1.0", "end")
@@ -687,21 +691,21 @@ classe Editor(tk.Frame):
                 chiudi = car in ")]}"
                 coppia = {"(": ")", "[": "]", "{": "}", ")": "(", "]": "[", "}": "{"}[car]
                 livello = 0
-                i = t.index(indice)
-                mentre Vero:
-                    se chiudi:
-                        se t.compare(i, "<=", "1.0"):
-                            interrompi
-                        i = t.index(f"{i}-1c")
-                    altrimenti:
-                        i = t.index(f"{i}+1c")
-                        se t.compare(i, ">=", "end-1c"):
-                            interrompi
-                    c_ = t.get(i)
+                # il testo da guardare si legge in un colpo solo e si scorre in Python (una chiamata a Tk per carattere era lentissima)
+                se chiudi:
+                    finestra = t.get(f"{indice}-{se_stesso.LIMITE_PARENTESI}c", indice)
+                    posizioni = intervallo_di(lunghezza_di(finestra) - 1, -1, -1)
+                altrimenti:
+                    finestra = t.get(f"{indice}+1c", f"{indice}+{se_stesso.LIMITE_PARENTESI + 1}c")
+                    posizioni = intervallo_di(lunghezza_di(finestra))
+                per k in posizioni:
+                    c_ = finestra[k]
                     se c_ == car:
                         livello += 1
                     altrimenti_se c_ == coppia:
                         se livello == 0:
+                            distanza = (lunghezza_di(finestra) - k) se chiudi altrimenti (k + 1)
+                            i = f"{indice}-{distanza}c" se chiudi altrimenti f"{indice}+{distanza}c"
                             t.tag_add("parentesi", i, f"{i}+1c")
                             t.tag_add("parentesi", indice, f"{indice}+1c")
                             ritorna

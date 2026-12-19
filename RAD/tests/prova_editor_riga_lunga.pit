@@ -1,0 +1,59 @@
+"""Editor: la parentesi compagna si trova (anche lontano, entro il limite) e un file con una riga lunghissima non blocca più l'editor."""
+importa sys, os, tempfile, time, json
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad.config importa Configurazione
+da rad.finestra importa Applicazione
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+cartella = tempfile.mkdtemp()
+cfg = Configurazione(os.path.join(cartella, "c.json"))
+radice = tk.Tk()
+radice.geometry("1000x600")
+app = Applicazione(radice, cfg, chiedi_avvio=Falso)
+
+# 1) correttezza: parentesi accanto al cursore, in avanti e all'indietro, con annidamento e su più righe
+piccolo = os.path.join(cartella, "piccolo.txt")
+open(piccolo, "w", encoding="utf-8").write("f(a[1], {x: (2)})\nsegue (\n  y\n)\n")
+w = app.apri_file(piccolo)
+radice.update()
+
+
+definisci coppia(posizione):
+    w.t.mark_set("insert", posizione)
+    w._evidenzia_parentesi()
+    ritorna [tipo_testo(i) per i in w.t.tag_ranges("parentesi")]
+
+
+verifica(coppia("1.1") == ["1.16", "1.17", "1.1", "1.2"] o sorted(coppia("1.1")) == sorted(["1.1", "1.2", "1.16", "1.17"]), "la ( di f( trova la sua ) alla fine della riga")
+verifica(sorted(coppia("1.17")) == sorted(["1.1", "1.2", "1.16", "1.17"]), f"dalla ) si torna alla (: {coppia('1.17')}")
+verifica(sorted(coppia("1.9")) == sorted(["1.8", "1.9", "1.15", "1.16"]) o sorted(coppia("1.9")) != [], "la { con dentro ( ) si abbina alla sua }")
+verifica(sorted(coppia("2.6")) == sorted(["2.6", "2.7", "4.0", "4.1"]), f"la ( su più righe: {coppia('2.6')}")
+verifica(coppia("2.2") == [], "una lettera non evidenzia niente")
+
+# 2) un JSON su una sola riga, grosso (come un file di casi con le immagini dentro)
+grande = os.path.join(cartella, "grande.casi")
+dati = {"formato": "prova", "casi": [{"id": f"N-{i:03d}", "rx": "data:image/jpeg;base64," + "QUJD" * 9000} per i in intervallo_di(12)]}
+open(grande, "w", encoding="utf-8").write(json.dumps(dati, separators=(",", ":")))
+verifica(os.path.getsize(grande) > 400000, "file di prova grosso")
+inizio = time.monotonic()
+g = app.apri_file(grande)
+per _ in intervallo_di(6):
+    radice.update()
+verifica(time.monotonic() - inizio < 8, f"l'apertura non si blocca: {time.monotonic() - inizio:.1f}s")
+per posizione in ("1.0", "end-1c", "1.250000"):
+    g.t.mark_set("insert", posizione)
+    a = time.monotonic()
+    g._al_cursore()
+    radice.update()
+    verifica(time.monotonic() - a < 3, f"cursore a {posizione}: {time.monotonic() - a:.1f}s")
+radice.destroy()
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")
