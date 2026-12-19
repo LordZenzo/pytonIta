@@ -1,0 +1,78 @@
+"""Barra di PitStudio: ogni pulsante ha il suo fumetto (provato col mouse), e «Personalizza barra» sceglie l'icona di ogni pulsante."""
+importa sys, os, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad importa stile, barra
+da rad.config importa Configurazione
+da rad.finestra importa Applicazione
+da rad.progetto importa Progetto
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+cartella = tempfile.mkdtemp()
+cfg = Configurazione(os.path.join(cartella, "c.json"))
+radice = tk.Tk()
+radice.geometry("1300x800+20+20")
+app = Applicazione(radice, cfg, chiedi_avvio=Falso)
+progetto = os.path.join(cartella, "Prova")
+Progetto.nuovo(progetto, "Prova", "console")
+app.apri_progetto(progetto)
+
+
+definisci pompa(s):
+    t = time.monotonic()
+    mentre time.monotonic() - t < s:
+        radice.update()
+        time.sleep(0.02)
+
+
+definisci cammina(w):
+    produci w
+    per f in w.winfo_children():
+        produci da cammina(f)
+
+
+pompa(1.5)
+pulsanti = [w per w in cammina(radice) se isinstance(w, stile.PulsanteIcona) e w.winfo_ismapped() e w.winfo_rooty() - radice.winfo_rooty() < 130]
+verifica(lunghezza_di(pulsanti) >= 8, f"i pulsanti della barra ci sono: {lunghezza_di(pulsanti)}")
+per w in sorted(pulsanti, key=lambda p: p.winfo_rootx()):
+    w.event_generate("<Enter>", x=w.winfo_width() // 2, y=w.winfo_height() // 2)
+    pompa(0.9)
+    testi = []
+    per t in cammina(radice):
+        se isinstance(t, tk.Toplevel) e t è non radice e t.winfo_viewable():
+            testi += [et.cget("text") per et in cammina(t) se isinstance(et, tk.Label) e et.cget("text")]
+    verifica(bool(testi), f"fumetto sul pulsante {w.icona.cget('text')!r} {w.etichetta.cget('text') se w.etichetta altrimenti ''!r}")
+    w.event_generate("<Leave>")
+    pompa(0.25)
+
+# ogni comando che si può mettere nella barra ha una spiegazione e un'icona di scelta
+per id_, dati in app.comandi_menu.items():
+    icona, testo_, aiuto, _ = barra.aspetto(dati)
+    verifica(bool(aiuto) e bool(icona o testo_), f"comando {id_}: spiegazione e aspetto")
+
+# la scelta dell'icona
+id_ = tipo_lista(app.elementi_barra())[0]
+dati = app.comandi_menu[id_]
+verifica(barra.aspetto(dati, {id_: "stella"})[0] == "stella", "l'icona scelta sostituisce quella originale")
+verifica(barra.aspetto(dati, {id_: ""})[0] == "" e barra.aspetto(dati, {id_: ""})[1], "«nessuna icona» lascia il testo del comando")
+verifica(barra.aspetto(dati, {id_: "inesistente"})[0] == barra.aspetto(dati)[0], "un'icona sconosciuta si ignora")
+app.imposta_barra(app.elementi_barra(), {id_: "stella"})
+verifica(app.icone_barra() == {id_: "stella"}, "le icone scelte si salvano nella configurazione")
+app._costruisci_barra()
+pompa(0.3)
+b0 = [w per w in cammina(radice) se isinstance(w, stile.PulsanteIcona) e w.winfo_ismapped() e w.winfo_rooty() - radice.winfo_rooty() < 130]
+verifica(any(w.icona.cget("text") == stile.glifo("stella") per w in b0), "la barra mostra l'icona scelta")
+app.imposta_barra(app.elementi_barra())
+verifica(app.icone_barra() == {id_: "stella"}, "togliere un pulsante non perde le icone scelte")
+app.imposta_barra(barra.PREDEFINITA, {})
+verifica(app.icone_barra() == {}, "ripristinare la barra rimette anche le icone")
+radice.destroy()
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")

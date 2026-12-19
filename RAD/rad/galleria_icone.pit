@@ -13,6 +13,7 @@ importa tkinter come tk
 da tkinter importa ttk
 
 da rad.piattaforma importa FONT_UI, lega_rotella, cattura
+da rad.stile importa suggerisci
 
 CARTELLA_ICONE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "icone")
 TUTTE = "Tutte"
@@ -167,6 +168,7 @@ classe DialogoIcone(tk.Toplevel):
             b = tk.Label(se_stesso.griglia, image=se_stesso._immagine(nome), background=c["campo"], width=se_stesso.LATO, height=se_stesso.LATO,
                          relief="flat", cursor="hand2")
             b.grid(row=k // se_stesso.COLONNE, column=k % se_stesso.COLONNE, padx=2, pady=2)
+            suggerisci(b, nome.replace("_", " ") + "\nClic per sceglierla, doppio clic per sceglierla e confermare", c)
             b.bind("<Button-1>", lambda evento, n=nome: se_stesso.scegli(n))
             b.bind("<Double-Button-1>", lambda evento, n=nome: (se_stesso.scegli(n), se_stesso.conferma()))
             b.bind("<Enter>", lambda evento, n=nome: se_stesso.var_nome.set(n.replace("_", " ")))

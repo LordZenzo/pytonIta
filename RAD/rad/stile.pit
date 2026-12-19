@@ -28,6 +28,68 @@ RIPIEGO = {
     "aggiorna": "⟳", "chiudi": "✕", "info": "ⓘ", "casa": "⌂", "foto": "🖼", "tastiera": "⌨", "libro": "📖",
     "modulo": "⚙", "funzione": "ƒ", "duplica": "⧉", "stella": "★", "console": "▤",
 }
+# altre icone disponibili per i pulsanti della barra
+ICONE["posta"] = chr(0xE715)
+ICONE["calendario"] = chr(0xE787)
+ICONE["fotocamera"] = chr(0xE722)
+ICONE["scarica"] = chr(0xE896)
+ICONE["carica"] = chr(0xE898)
+ICONE["condividi"] = chr(0xE72D)
+ICONE["stampa"] = chr(0xE749)
+ICONE["modifica"] = chr(0xE70F)
+ICONE["incolla"] = chr(0xE77F)
+ICONE["taglia"] = chr(0xE8C6)
+ICONE["lucchetto"] = chr(0xE72E)
+ICONE["mondo"] = chr(0xE774)
+ICONE["telefono"] = chr(0xE717)
+ICONE["sincronizza"] = chr(0xE895)
+ICONE["attenzione"] = chr(0xE7BA)
+ICONE["cuore"] = chr(0xEB51)
+ICONE["posizione"] = chr(0xE81D)
+ICONE["etichetta"] = chr(0xE8EC)
+ICONE["collegamento"] = chr(0xE71B)
+ICONE["pausa"] = chr(0xE769)
+ICONE["freccia_sinistra"] = chr(0xE72B)
+ICONE["freccia_destra"] = chr(0xE72A)
+ICONE["freccia_su"] = chr(0xE74A)
+ICONE["freccia_giu"] = chr(0xE74B)
+ICONE["orologio"] = chr(0xE121)
+ICONE["utente"] = chr(0xE77B)
+ICONE["chiave"] = chr(0xE192)
+ICONE["wifi"] = chr(0xE701)
+ICONE["volume"] = chr(0xE767)
+ICONE["segno_spunta"] = chr(0xE73E)
+RIPIEGO["posta"] = "✉"
+RIPIEGO["calendario"] = "📅"
+RIPIEGO["fotocamera"] = "📷"
+RIPIEGO["scarica"] = "⬇"
+RIPIEGO["carica"] = "⬆"
+RIPIEGO["condividi"] = "⤴"
+RIPIEGO["stampa"] = "🖨"
+RIPIEGO["modifica"] = "✎"
+RIPIEGO["incolla"] = "📋"
+RIPIEGO["taglia"] = "✂"
+RIPIEGO["lucchetto"] = "🔒"
+RIPIEGO["mondo"] = "🌐"
+RIPIEGO["telefono"] = "📱"
+RIPIEGO["sincronizza"] = "⇄"
+RIPIEGO["attenzione"] = "⚠"
+RIPIEGO["cuore"] = "♥"
+RIPIEGO["posizione"] = "📍"
+RIPIEGO["etichetta"] = "🏷"
+RIPIEGO["collegamento"] = "🔗"
+RIPIEGO["pausa"] = "⏸"
+RIPIEGO["freccia_sinistra"] = "←"
+RIPIEGO["freccia_destra"] = "→"
+RIPIEGO["freccia_su"] = "↑"
+RIPIEGO["freccia_giu"] = "↓"
+RIPIEGO["orologio"] = "🕒"
+RIPIEGO["utente"] = "👤"
+RIPIEGO["chiave"] = "🔑"
+RIPIEGO["wifi"] = "📶"
+RIPIEGO["volume"] = "🔊"
+RIPIEGO["segno_spunta"] = "✔"
+
 _famiglia = [Nessuno]
 
 
@@ -98,12 +160,52 @@ classe Suggerimento:
         se_stesso._lavoro = Nessuno
         se automatico:       # altrimenti è il widget a dire quando mostrarlo (parti interne, come la X delle schede)
             widget.bind("<Enter>", se_stesso._programma, add="+")
-        widget.bind("<Leave>", se_stesso._nascondi, add="+")
+        widget.bind("<Leave>", se_stesso._esce, add="+")
         widget.bind("<ButtonPress>", se_stesso._nascondi, add="+")
+        # i pulsanti fatti di più parti (cornice + icona + testo): anche passando sulle parti interne il fumetto deve comparire
+        se automatico:
+            per figlio in se_stesso._discendenti(widget):
+                figlio.bind("<Enter>", se_stesso._programma, add="+")
+                figlio.bind("<Leave>", se_stesso._esce, add="+")
+                figlio.bind("<ButtonPress>", se_stesso._nascondi, add="+")
+
+    definisci _discendenti(se_stesso, w):
+        per f in w.winfo_children():
+            se isinstance(f, (tk.Toplevel,)):
+                continua
+            produci f
+            produci da se_stesso._discendenti(f)
+
+    definisci _esce(se_stesso, evento=Nessuno):
+        """Uscendo dal widget il fumetto sparisce; passando solo da una sua parte interna all'altra resta (o compare)."""
+        prova:
+            w = se_stesso.widget
+            px, py = w.winfo_pointerxy()
+            se w.winfo_rootx() <= px < w.winfo_rootx() + w.winfo_width() e w.winfo_rooty() <= py < w.winfo_rooty() + w.winfo_height():
+                ritorna
+        eccetto tk.TclError:
+            passa
+        se_stesso._nascondi()
 
     definisci _programma(se_stesso, evento=Nessuno):
         se_stesso._nascondi()
         se_stesso._lavoro = se_stesso.widget.after(se_stesso.ritardo, se_stesso._mostra)
+
+    definisci _nome_pulsante(se_stesso):
+        """Per i pulsanti: il nome (l'etichetta) in testa al fumetto, se non è già nella spiegazione."""
+        w = se_stesso.widget
+        prova:
+            se isinstance(w, (tk.Button, ttk.Button, tk.Checkbutton, ttk.Checkbutton, tk.Radiobutton, ttk.Radiobutton)):
+                nome = str(w.cget("text") o "")
+            altrimenti:
+                et = getattr(w, "etichetta", Nessuno)
+                nome = str(et.cget("text")) se et è non Nessuno altrimenti ""
+        eccetto (tk.TclError, AttributeError):
+            ritorna ""
+        nome = nome.strip().strip(".…").strip()
+        se non any(ch.isalnum() per ch in nome) o nome.lower() in se_stesso.testo.lower()[:len(nome) + 2]:
+            ritorna ""
+        ritorna nome
 
     definisci _mostra(se_stesso):
         se non se_stesso.testo:
@@ -112,8 +214,14 @@ classe Suggerimento:
         f = tk.Toplevel(se_stesso.widget)
         f.wm_overrideredirect(Vero)
         f.attributes("-topmost", Vero)
-        tk.Label(f, text=se_stesso.testo, background=c["pulsante"], foreground=c["primo_piano"], padx=8, pady=3,
-                 relief="solid", borderwidth=1, font=(FONT_UI, 9), justify="left").pack()
+        nome = se_stesso._nome_pulsante()
+        cornice = tk.Frame(f, background=c["pulsante"], relief="solid", borderwidth=1)
+        cornice.pack()
+        se nome:
+            tk.Label(cornice, text=nome, background=c["pulsante"], foreground=c["primo_piano"], padx=8, pady=(3),
+                     font=semi(9), anchor="w", justify="left").pack(fill="x", pady=(2, 0))
+        tk.Label(cornice, text=se_stesso.testo, background=c["pulsante"], foreground=c["primo_piano"], padx=8, pady=3,
+                 font=(FONT_UI, 9), justify="left", anchor="w").pack(fill="x")
         f.update_idletasks()
         x, y = posizione_fumetto(se_stesso.widget, f.winfo_reqwidth(), f.winfo_reqheight())
         f.wm_geometry(f"+{x}+{y}")
@@ -158,6 +266,116 @@ definisci suggerisci(widget, testo_, colori=Nessuno):
     ritorna widget
 
 
+# --------------------------------------------------------------------------- suggerimento per OGNI pulsante
+# Ogni pulsante deve dire a cosa serve. Quelli a cui nessuno ha dato un suggerimento (appena creati e ancora senza) ne ricevono uno dal
+# testo: frasi note per le parole comuni, altrimenti «Pulsante: <testo>». I suggerimenti scritti a mano hanno sempre la precedenza.
+SUGGERIMENTI_COMUNI = {
+    "annulla": "Chiude senza salvare né cambiare niente", "chiudi": "Chiude questa finestra", "ok": "Conferma e chiude", "salva": "Salva le modifiche",
+    "applica": "Applica le modifiche", "copia": "Copia il testo negli appunti", "cerca": "Avvia la ricerca", "sfoglia": "Scegli un file o una cartella dal disco",
+    "guida": "Apre la guida su questo argomento", "aggiorna": "Rilegge l'elenco aggiornato", "aggiungi": "Aggiunge l'elemento scelto", "togli": "Toglie l'elemento scelto",
+    "elimina": "Elimina l'elemento scelto", "nuovo": "Crea un elemento nuovo", "apri": "Apre l'elemento scelto", "sì": "Risponde sì", "no": "Risponde no",
+    "avanti": "Passa al passo successivo", "indietro": "Torna al passo precedente", "fine": "Termina e chiude", "predefinita": "Rimette i valori com'erano all'origine",
+    # etichette più specifiche (dopo aver tolto simboli e puntini)
+    "esci dal professore": "Chiude la modalità «professore» e torna alla chat normale dell'assistente",
+    "inserisci la chiave": "Apre le impostazioni dell'assistente per scrivere la chiave del fornitore scelto",
+    "copia negli appunti": "Copia il testo negli appunti per incollarlo altrove",
+    "copia la configurazione": "Copia negli appunti la configurazione da incollare nel programma che deve usarla",
+    "copia il comando per claude code": "Copia negli appunti il comando da incollare in Claude Code",
+    "sfoglia": "Scegli un file o una cartella dal disco", "cerca": "Avvia la ricerca",
+    "permessi": "Apre l'elenco dei permessi dell'app (aggiungi o togli)",
+    "salva": "Salva le modifiche e chiude", "crea": "Crea l'elemento con i dati inseriti", "crea app": "Crea la nuova app con i dati inseriti",
+    "annulla questa modifica": "Rimette il file com'era prima dell'ultima modifica fatta dall'assistente",
+    "applica la modifica": "Accetta la modifica proposta e la scrive nel file", "rifiuta": "Scarta la modifica proposta: il file non cambia",
+    "ricarica dal disco": "Rilegge il file dal disco: le tue modifiche non salvate si perdono",
+    "tieni la mia versione": "Mantiene il testo che hai nell'editor e ignora il cambiamento sul disco",
+    "tieni la scheda": "Lascia aperta la scheda anche se il file non c'è più sul disco",
+    "confronta": "Mostra le differenze tra il tuo testo e il file sul disco",
+    "scegli": "Usa l'icona selezionata", "nessuna icona": "Toglie l'icona: l'app userà quella predefinita",
+    "ripristina i colori del tema": "Rimette i colori originali del tema scelto, scartando le tue personalizzazioni",
+    "cerca i modelli disponibili": "Chiede al fornitore l'elenco dei modelli che puoi usare con la tua chiave",
+    "rifai il quiz": "Ricomincia il quiz da capo", "controlla": "Controlla la risposta data", "configura l'ai": "Apre le impostazioni per collegare un'intelligenza artificiale",
+    "usa come economico": "Usa questo modello per le richieste semplici e a basso costo",
+    "usa come modello": "Usa questo modello per le risposte dell'assistente", "pagina dei prezzi": "Apre nel browser la pagina con i prezzi del fornitore",
+    "crea il repository git qui git init": "Prepara questa cartella per tenere la cronologia delle versioni con Git",
+    "commit": "Registra i file preparati con il messaggio scritto sopra",
+    "crea un progetto da questo esempio": "Copia l'esempio in una tua cartella e lo apre come nuovo progetto",
+    "elimina": "Elimina definitivamente l'elemento scelto", "guida": "Apre la guida su questo argomento",
+    "colonna": "Aggiunge un'altra colonna alla tabella",
+}
+
+
+SIMBOLI_PULSANTI = {"✕": "Chiude questo avviso", "×": "Chiude", "＋": "Aggiunge", "－": "Toglie"}
+
+
+definisci _suggerimento_da_testo(testo_):
+    se testo_.strip() in SIMBOLI_PULSANTI:
+        ritorna SIMBOLI_PULSANTI[testo_.strip()]
+    pulito = "".join(ch per ch in testo_ se ch.isalnum() o ch in " '’-").strip()
+    chiave = pulito.lower()
+    se chiave in SUGGERIMENTI_COMUNI:
+        ritorna SUGGERIMENTI_COMUNI[chiave]
+    ritorna f"Pulsante «{testo_.strip(' .…')}»" se pulito altrimenti ""
+
+
+definisci _assicura_suggerimento(pulsante):
+    """Dà un suggerimento al pulsante se non ne ha. Ritorna True se ora ce l'ha."""
+    prova:
+        se getattr(pulsante, "_suggerimento", Nessuno):
+            ritorna Vero
+        se non pulsante.winfo_exists():
+            ritorna Falso
+        testo_ = str(pulsante.cget("text") o "")
+    eccetto tk.TclError:
+        ritorna Falso
+    aiuto = _suggerimento_da_testo(testo_) se testo_.strip() altrimenti ""
+    se aiuto.startswith("Pulsante «") e isinstance(pulsante, (tk.Checkbutton, ttk.Checkbutton, tk.Radiobutton, ttk.Radiobutton)):
+        aiuto = f"{testo_.strip(' .…')}: clic per spuntare o togliere la spunta" se isinstance(pulsante, (tk.Checkbutton, ttk.Checkbutton)) altrimenti f"{testo_.strip(' .…')}: clic per sceglierlo"
+    se aiuto:
+        suggerisci(pulsante, aiuto)
+        ritorna Vero
+    ritorna Falso
+
+
+definisci _suggerimento_tardivo(pulsante):
+    se _assicura_suggerimento(pulsante):
+        pulsante._suggerimento._programma()
+
+
+definisci _in_zona_senza_suggerimenti(widget):
+    """True per i widget dei programmi che si stanno disegnando (area del progettista): non sono pulsanti di PitStudio e non devono avere i suoi fumetti."""
+    w = widget.master
+    mentre w è non Nessuno:
+        se getattr(w, "_senza_suggerimenti", Falso):
+            ritorna Vero
+        w = w.master
+    ritorna Falso
+
+
+definisci installa_suggerimenti_automatici():
+    """Da chiamare una volta: dopo la creazione di ogni tk.Button / ttk.Button senza suggerimento ne mette uno."""
+    per classe_ in (tk.Button, ttk.Button, tk.Checkbutton, ttk.Checkbutton, tk.Radiobutton, ttk.Radiobutton, tk.Menubutton, ttk.Menubutton):
+        se getattr(classe_, "_suggerimenti_automatici", Falso):
+            continua
+        originale = classe_.__init__
+
+        definisci nuovo_init(se_stesso, *argomenti, _o=originale, **opzioni):
+            _o(se_stesso, *argomenti, **opzioni)
+            prova:
+                se _in_zona_senza_suggerimenti(se_stesso):
+                    ritorna
+                # subito, senza «after»: un'azione rimandata su un pulsante già distrutto può finire su un altro comando con lo stesso nome interno di Tk
+                se non _assicura_suggerimento(se_stesso):
+                    # senza testo (ancora): il suggerimento si prepara la prima volta che il mouse passa sul pulsante
+                    se_stesso.bind("<Enter>", lambda evento, w=se_stesso: _suggerimento_tardivo(w), add="+")
+            eccetto tk.TclError:
+                passa
+        classe_.__init__ = nuovo_init
+        classe_._suggerimenti_automatici = Vero
+
+
+installa_suggerimenti_automatici()
+
+
 # --------------------------------------------------------------------------- pulsanti
 classe PulsanteIcona(tk.Frame):
     """Pulsante piatto con icona e (facoltativo) testo; evidenziato al passaggio del mouse."""
@@ -183,7 +401,9 @@ classe PulsanteIcona(tk.Frame):
                 w.bind("<Leave>", se_stesso._esci)
                 w.bind("<ButtonPress-1>", se_stesso._premi)
                 w.bind("<ButtonRelease-1>", se_stesso._rilascia)
-        se_stesso.suggerimento = Suggerimento(se_stesso, aiuto, colori) se aiuto altrimenti Nessuno
+        # garanzia: un pulsante senza spiegazione ne riceve una dal suo testo (o dal nome dell'icona), mai nessuno
+        aiuto = aiuto o (_suggerimento_da_testo(testo_) se testo_ altrimenti "") o (str(icona).replace("_", " ").capitalize() se icona altrimenti "") o "Pulsante"
+        se_stesso.suggerimento = Suggerimento(se_stesso, aiuto, colori)
         se_stesso.applica_colori(colori)
 
     definisci applica_colori(se_stesso, c):
@@ -426,6 +646,8 @@ classe SchedeScorrevoli(tk.Frame):
         se_stesso.striscia.pack(side="left", fill="both", expand=Vero)
         se_stesso.contenuto = tk.Frame(se_stesso, borderwidth=0, highlightthickness=0)
         se_stesso.contenuto.pack(side="top", fill="both", expand=Vero)
+        suggerisci(se_stesso.freccia_sx, "Scorri a sinistra: mostra le schede nascoste a sinistra", se_stesso.colori)
+        suggerisci(se_stesso.freccia_dx, "Scorri a destra: mostra le schede nascoste a destra", se_stesso.colori)
         se_stesso.freccia_sx.bind("<Button-1>", lambda evento: se_stesso._scorri(-3))
         se_stesso.freccia_dx.bind("<Button-1>", lambda evento: se_stesso._scorri(3))
         per w in (se_stesso.striscia, se_stesso.barra, se_stesso.freccia_sx, se_stesso.freccia_dx):
@@ -497,6 +719,8 @@ classe SchedeScorrevoli(tk.Frame):
         x.bind("<Enter>", lambda evento, v=voce: v["x"].configure(background=se_stesso.colori["errore"], foreground="#ffffff"))
         x.bind("<Leave>", lambda evento, v=voce: se_stesso._colora(v))
         suggerisci(x, "Chiudi la scheda  (Ctrl+W)", se_stesso.colori)
+        per w_ in (etichetta, tab):
+            suggerisci(w_, text + "\nClic per passare a questa scheda" se text altrimenti "Scheda", se_stesso.colori)
         per w in (tab, etichetta, x):
             w.bind("<MouseWheel>", se_stesso._rotella)
         per sequenza, funzione in se_stesso._legami.items():

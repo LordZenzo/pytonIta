@@ -220,6 +220,26 @@ classe Applicazione:
             ritorna [x per x in salvati se x in (barra_mod.SEPARATORE, barra_mod.SPAZIO) o x in se_stesso.comandi_menu]
         ritorna [x per x in barra_mod.PREDEFINITA se x in (barra_mod.SEPARATORE, barra_mod.SPAZIO) o x in se_stesso.comandi_menu]
 
+    definisci icone_barra(se_stesso):
+        """Le icone scelte dall'utente per i pulsanti della barra: {id del comando: nome dell'icona}."""
+        icone = se_stesso.config_.ottieni("finestra.barra_icone", {})
+        ritorna icone se isinstance(icone, dict) altrimenti {}
+
+    definisci cambia_icona_pulsante(se_stesso, id_):
+        """Dal clic destro su un pulsante: sceglie la sua icona senza passare da «Personalizza barra»."""
+        dati = se_stesso.comandi_menu.get(id_)
+        se dati è Nessuno:
+            ritorna
+        icone = dict(se_stesso.icone_barra())
+        scelta = barra_mod.DialogoIcona(se_stesso.radice, se_stesso.colori, dati["voce"].rstrip("…."), barra_mod.icona_attuale(dati, icone)).mostra()
+        se scelta è Nessuno:
+            ritorna
+        se scelta == "@":
+            icone.pop(id_, Nessuno)
+        altrimenti:
+            icone[id_] = scelta
+        se_stesso.imposta_barra(se_stesso.elementi_barra(), icone)
+
     definisci _costruisci_barra(se_stesso):
         """(Ri)crea i pulsanti della barra secondo la scelta dell'utente. Ogni pulsante ha il suo suggerimento."""
         c = se_stesso.colori
@@ -246,7 +266,7 @@ classe Applicazione:
                 se_stesso.pulsanti_barra.append(sep)
                 continua
             dati = se_stesso.comandi_menu[x]
-            icona, testo_, aiuto, accento = barra_mod.aspetto(dati)
+            icona, testo_, aiuto, accento = barra_mod.aspetto(dati, se_stesso.icone_barra())
             b = stile.PulsanteIcona(se_stesso.barra, icona, testo_, dati["esegui"], c, accento, aiuto)
             b.pack(side=lato, padx=1, pady=4)
             per w in [b] + b.winfo_children():
@@ -278,11 +298,15 @@ classe Applicazione:
 
     definisci personalizza_barra(se_stesso):
         """Apre «Personalizza barra»: aggiungere, togliere e riordinare i comandi dei menu nella barra."""
-        scelta = barra_mod.DialogoBarra(se_stesso.radice, se_stesso.colori, se_stesso.comandi_menu, se_stesso.elementi_barra()).mostra()
+        scelta = barra_mod.DialogoBarra(se_stesso.radice, se_stesso.colori, se_stesso.comandi_menu, se_stesso.elementi_barra(),
+                                        se_stesso.icone_barra()).mostra()
         se scelta è non Nessuno:
-            se_stesso.imposta_barra(scelta)
+            se_stesso.imposta_barra(scelta["elementi"], scelta["icone"])
 
-    definisci imposta_barra(se_stesso, elementi):
+    definisci imposta_barra(se_stesso, elementi, icone=Nessuno):
+        """Salva la barra; «icone» (se indicate) sostituisce le icone scelte, altrimenti restano quelle di prima."""
+        se icone è non Nessuno:
+            se_stesso.config_.imposta("finestra.barra_icone", dict(icone), notifica=Falso)
         se_stesso.config_.imposta("finestra.barra", tipo_lista(elementi))
         se_stesso.config_.salva()
 
@@ -290,10 +314,11 @@ classe Applicazione:
         """Clic destro sulla barra: personalizzare, togliere il pulsante, tornare alla barra predefinita."""
         m = tk.Menu(se_stesso.radice, tearoff=0)
         se id_:
+            m.add_command(label="Cambia l'icona di questo pulsante…", command=lambda: se_stesso.cambia_icona_pulsante(id_))
             m.add_command(label="Togli questo pulsante dalla barra", command=lambda: se_stesso.imposta_barra([x per x in se_stesso.elementi_barra() se x != id_]))
             m.add_separator()
         m.add_command(label="Personalizza barra…", command=se_stesso.personalizza_barra)
-        m.add_command(label="Ripristina la barra predefinita", command=lambda: se_stesso.imposta_barra(barra_mod.PREDEFINITA))
+        m.add_command(label="Ripristina la barra predefinita", command=lambda: se_stesso.imposta_barra(barra_mod.PREDEFINITA, {}))
         se_stesso._menu_colori(m, se_stesso.colori)
         m.tk_popup(evento.x_root, evento.y_root)
         ritorna "break"

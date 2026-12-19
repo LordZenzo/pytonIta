@@ -966,6 +966,7 @@ classe Progettista(tk.Frame):
         se_stesso.area.bind("<B1-Motion>", se_stesso._muovi_finestra, add="+")
         se_stesso.area.bind("<ButtonRelease-1>", se_stesso._fine_finestra, add="+")
         se_stesso.superficie = tk.Canvas(se_stesso.area, highlightthickness=0, cursor="arrow")
+        se_stesso.superficie._senza_suggerimenti = Vero          # i componenti disegnati sono del programma dell'utente: niente fumetti di PitStudio
         se_stesso.superficie._tema_proprio = Vero
         se_stesso.superficie._anteprima = Vero      # i colori del tema di PitStudio non la toccano
         se_stesso.finestra_superficie = se_stesso.area.create_window(30, 30, anchor="nw", window=se_stesso.superficie)

@@ -93,6 +93,7 @@ classe Editor(tk.Frame):
         se_stesso.num._tema_proprio = Vero
         se_stesso.num.pack(side="left", fill="y")
         se_stesso.num.bind("<Button-1>", se_stesso._clic_margine)
+        stile.suggerisci(se_stesso.num, "Numeri di riga: tasto destro per le opzioni del margine")
         se_stesso.num.bind("<Button-3>", se_stesso._menu_margine)
         se_stesso.t = tk.Text(se_stesso, wrap="none", undo=Vero, borderwidth=0,
                               highlightthickness=0, padx=6, pady=4, maxundo=-1,

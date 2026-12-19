@@ -3,7 +3,7 @@ importa tkinter come tk
 da tkinter importa messagebox
 
 da rad.dialoghi importa DialogoBase
-da rad.stile importa suggerisci
+da rad.stile importa suggerisci, ICONE, glifo, famiglia_icone
 da rad.piattaforma importa FONT_UI, semi
 
 SEPARATORE = "|"        # linea sottile tra due gruppi di pulsanti
@@ -72,13 +72,64 @@ definisci raccogli_comandi(menu_barra):
     ritorna comandi
 
 
-definisci aspetto(dati):
-    """(icona, testo, suggerimento, evidenziato) di un comando: quello noto oppure uno generico col nome della voce."""
-    se dati["id"] in DECORAZIONI:
-        ritorna DECORAZIONI[dati["id"]]
+definisci aspetto(dati, icone=Nessuno):
+    """(icona, testo, suggerimento, evidenziato) di un comando: quello noto oppure uno generico col nome della voce.
+    «icone» = le icone scelte dall'utente {id: nome icona}; una scelta vuota = nessuna icona (solo il testo del comando)."""
     nome = dati["voce"].rstrip("….")
-    aiuto = nome + (f"  ({dati['acc']})" se dati["acc"] altrimenti "")
-    ritorna ("", nome, aiuto, Falso)
+    se dati["id"] in DECORAZIONI:
+        icona, testo_, aiuto, evidenziato = DECORAZIONI[dati["id"]]
+    altrimenti:
+        icona, testo_, evidenziato = "", nome, Falso
+        aiuto = nome + (f"  ({dati['acc']})" se dati["acc"] altrimenti "")
+    se icone e dati["id"] in icone:
+        scelta = icone[dati["id"]]
+        se scelta == "" o scelta in ICONE:
+            icona = scelta
+            se non icona e non testo_:       # senza icona né testo il pulsante sarebbe invisibile
+                testo_ = nome
+    ritorna (icona, testo_, aiuto, evidenziato)
+
+
+definisci icona_attuale(dati, icone=Nessuno):
+    """Il nome dell'icona che il comando mostra ora nella barra («» = nessuna)."""
+    ritorna aspetto(dati, icone)[0]
+
+
+classe DialogoIcona(DialogoBase):
+    """Sceglie l'icona di un pulsante tra quelle disponibili. Risultato: nome dell'icona, «» = nessuna (solo testo), «@» = quella originale."""
+    COLONNE = 8
+
+    definisci __inizializza__(se_stesso, genitore, colori, titolo, corrente=""):
+        DialogoBase.__init__(se_stesso, genitore, "Icona del pulsante", colori, 540, 470)
+        c = colori
+        tk.Label(se_stesso, text=f"Scegli l'icona per «{titolo}»", anchor="w", background=c["pannello"], foreground=c["primo_piano"],
+                 font=semi(10)).pack(fill="x", padx=14, pady=(12, 4))
+        griglia = tk.Frame(se_stesso, background=c["pannello"])
+        griglia.pack(fill="both", expand=Vero, padx=14)
+        se_stesso.nome = tk.Label(se_stesso, text="", anchor="w", background=c["pannello"], foreground=c["tenue"])
+        se_stesso.nome.pack(fill="x", padx=14)
+        carattere = (famiglia_icone() o "Segoe UI Symbol", 15)
+        per k, nome in enumera(sorted(ICONE)):
+            b = tk.Button(griglia, text=glifo(nome), font=carattere, width=3, relief="flat", background=c["accento"] se nome == corrente altrimenti c["pulsante"],
+                          foreground="#ffffff" se nome == corrente altrimenti c["primo_piano"], activebackground=c["pulsante_attivo"],
+                          command=lambda n=nome: se_stesso._scegli(n))
+            b.grid(row=k // se_stesso.COLONNE, column=k % se_stesso.COLONNE, padx=2, pady=2)
+            suggerisci(b, nome.replace("_", " ").capitalize(), c)
+            b.bind("<Enter>", lambda evento, n=nome: se_stesso.nome.configure(text=n.replace("_", " ")), add="+")
+        fondo = tk.Frame(se_stesso, background=c["pannello"])
+        fondo.pack(fill="x", padx=14, pady=10)
+        per testo_, aiuto, valore in (("Nessuna icona", "Il pulsante mostra solo il testo del comando", ""),
+                                      ("Icona originale", "Rimette l'icona che il pulsante aveva in origine", "@")):
+            b = tk.Button(fondo, text=testo_, relief="flat", padx=10, background=c["pulsante"], foreground=c["primo_piano"],
+                          command=lambda v=valore: se_stesso._scegli(v))
+            b.pack(side="left", padx=(0, 6))
+            suggerisci(b, aiuto, c)
+        tk.Button(fondo, text="Annulla", relief="flat", padx=12, background=c["pulsante"], foreground=c["primo_piano"],
+                  command=se_stesso.destroy).pack(side="right")
+
+    definisci _scegli(se_stesso, valore):
+        se_stesso.risultato = valore
+        se_stesso.destroy()
 
 
 definisci voce_leggibile(id_, comandi):
@@ -96,9 +147,10 @@ definisci voce_leggibile(id_, comandi):
 classe DialogoBarra(DialogoBase):
     """«Personalizza barra»: a sinistra i comandi dei menu, a destra quelli presenti nella barra."""
 
-    definisci __inizializza__(se_stesso, genitore, colori, comandi, attuale):
-        DialogoBase.__init__(se_stesso, genitore, "Personalizza la barra degli strumenti", colori, 760, 500)
+    definisci __inizializza__(se_stesso, genitore, colori, comandi, attuale, icone=Nessuno):
+        DialogoBase.__init__(se_stesso, genitore, "Personalizza la barra degli strumenti", colori, 760, 560)
         se_stesso.comandi = comandi
+        se_stesso.icone = dict(icone o {})
         se_stesso.elementi = [x per x in attuale se x in (SEPARATORE, SPAZIO) o x in comandi]
         se_stesso.disponibili = tipo_lista(comandi.keys())
         c = colori
@@ -128,11 +180,60 @@ classe DialogoBarra(DialogoBase):
         se_stesso.grid_columnconfigure(2, weight=1)
         se_stesso.grid_rowconfigure(1, weight=1)
         se_stesso.resizable(Vero, Vero)
-        se_stesso.pulsanti(2, "Applica", se_stesso._conferma)
-        se_stesso.grid_slaves(row=2)[0].grid_configure(columnspan=3)
+        # l'icona del pulsante selezionato nella barra
+        riga_icona = tk.Frame(se_stesso, background=c["pannello"])
+        riga_icona.grid(row=2, column=0, columnspan=3, sticky="we", padx=14, pady=(6, 0))
+        tk.Label(riga_icona, text="Icona del pulsante selezionato:", background=c["pannello"], foreground=c["primo_piano"],
+                 font=semi(10)).pack(side="left")
+        se_stesso.anteprima = tk.Label(riga_icona, text="", width=3, background=c["campo"], foreground=c["primo_piano"],
+                                       font=(famiglia_icone() o "Segoe UI Symbol", 15))
+        se_stesso.anteprima.pack(side="left", padx=8)
+        se_stesso.nome_icona = tk.Label(riga_icona, text="", background=c["pannello"], foreground=c["tenue"], anchor="w")
+        se_stesso.nome_icona.pack(side="left")
+        se_stesso.pulsante_icona = tk.Button(riga_icona, text="Cambia icona…", relief="flat", padx=10, background=c["pulsante"],
+                                             foreground=c["primo_piano"], activebackground=c["pulsante_attivo"], command=se_stesso.cambia_icona)
+        se_stesso.pulsante_icona.pack(side="right")
+        suggerisci(se_stesso.pulsante_icona, "Sceglie l'icona del pulsante selezionato nella lista di destra (o nessuna: solo testo)", c)
+        se_stesso.lista_barra.bind("<<ListboxSelect>>", lambda evento: se_stesso.aggiorna_icona(), add="+")
+        se_stesso.pulsanti(3, "Applica", se_stesso._conferma)
+        se_stesso.grid_slaves(row=3)[0].grid_configure(columnspan=3)
         se_stesso.lista_comandi.bind("<Double-Button-1>", lambda evento: se_stesso.aggiungi())
         se_stesso.lista_barra.bind("<Double-Button-1>", lambda evento: se_stesso.togli())
         se_stesso.riempi()
+
+    definisci _selezionato(se_stesso):
+        """L'id del comando selezionato a destra (uno solo), o Nessuno (separatori e spazio non hanno icona)."""
+        sel = se_stesso.lista_barra.curselection()
+        se len(sel) != 1:
+            ritorna Nessuno
+        id_ = se_stesso.elementi[sel[0]]
+        ritorna id_ se id_ in se_stesso.comandi altrimenti Nessuno
+
+    definisci aggiorna_icona(se_stesso):
+        id_ = se_stesso._selezionato()
+        se id_ è Nessuno:
+            se_stesso.anteprima.configure(text="")
+            se_stesso.nome_icona.configure(text="Seleziona un pulsante nella lista di destra")
+            se_stesso.pulsante_icona.configure(state="disabled")
+            ritorna
+        nome = icona_attuale(se_stesso.comandi[id_], se_stesso.icone)
+        se_stesso.anteprima.configure(text=glifo(nome) se nome altrimenti "")
+        se_stesso.nome_icona.configure(text=nome.replace("_", " ") se nome altrimenti "nessuna (solo testo)")
+        se_stesso.pulsante_icona.configure(state="normal")
+
+    definisci cambia_icona(se_stesso):
+        id_ = se_stesso._selezionato()
+        se id_ è Nessuno:
+            ritorna
+        dati = se_stesso.comandi[id_]
+        scelta = DialogoIcona(se_stesso, se_stesso.colori, dati["voce"].rstrip("….") , icona_attuale(dati, se_stesso.icone)).mostra()
+        se scelta è Nessuno:
+            ritorna
+        se scelta == "@":
+            se_stesso.icone.pop(id_, Nessuno)
+        altrimenti:
+            se_stesso.icone[id_] = scelta
+        se_stesso.riempi(se_stesso.lista_barra.curselection())
 
     definisci _crea_lista(se_stesso, riga, colonna):
         c = se_stesso.colori
@@ -155,11 +256,13 @@ classe DialogoBarra(DialogoBase):
             se_stesso.lista_comandi.insert("end", presente + voce_leggibile(id_, se_stesso.comandi))
         se_stesso.lista_barra.delete(0, "end")
         per id_ in se_stesso.elementi:
-            se_stesso.lista_barra.insert("end", voce_leggibile(id_, se_stesso.comandi))
+            segno = "" se id_ non in se_stesso.icone altrimenti ("   [senza icona]" se se_stesso.icone[id_] == "" altrimenti f"   [icona: {se_stesso.icone[id_].replace('_', ' ')}]")
+            se_stesso.lista_barra.insert("end", voce_leggibile(id_, se_stesso.comandi) + segno)
         per i in (seleziona_barra o []):
             se 0 <= i < lunghezza_di(se_stesso.elementi):
                 se_stesso.lista_barra.selection_set(i)
                 se_stesso.lista_barra.see(i)
+        se_stesso.aggiorna_icona()
 
     definisci _punto_di_inserimento(se_stesso):
         sel = se_stesso.lista_barra.curselection()
@@ -216,9 +319,10 @@ classe DialogoBarra(DialogoBase):
         se_stesso.riempi([pos])
 
     definisci predefinita(se_stesso):
+        se_stesso.icone = {}
         se_stesso.elementi = [x per x in PREDEFINITA se x in (SEPARATORE, SPAZIO) o x in se_stesso.comandi]
         se_stesso.riempi()
 
     definisci _conferma(se_stesso):
-        se_stesso.risultato = tipo_lista(se_stesso.elementi)
+        se_stesso.risultato = {"elementi": tipo_lista(se_stesso.elementi), "icone": {k: v per k, v in se_stesso.icone.items() se k in se_stesso.elementi}}
         se_stesso.destroy()

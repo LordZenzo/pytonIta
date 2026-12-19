@@ -40,7 +40,7 @@ verifica(sorted(coppia("2.6")) == sorted(["2.6", "2.7", "4.0", "4.1"]), f"la ( s
 verifica(coppia("2.2") == [], "una lettera non evidenzia niente")
 
 # 2) un JSON su una sola riga, grosso (come un file di casi con le immagini dentro)
-grande = os.path.join(cartella, "grande.casi")
+grande = os.path.join(cartella, "grande.txt")
 dati = {"formato": "prova", "casi": [{"id": f"N-{i:03d}", "rx": "data:image/jpeg;base64," + "QUJD" * 9000} per i in intervallo_di(12)]}
 open(grande, "w", encoding="utf-8").write(json.dumps(dati, separators=(",", ":")))
 verifica(os.path.getsize(grande) > 400000, "file di prova grosso")

@@ -9,6 +9,7 @@ da rad.dialoghi importa DialogoBase
 da rad.modelli_ui importa DialogoModelli
 da rad importa ai
 da rad.piattaforma importa lega_rotella
+da rad.stile importa suggerisci
 
 # dove si ottiene la chiave API (o si scarica il programma, per Ollama): accanto al campo compare un collegamento
 LINK_FORNITORI = {
@@ -236,6 +237,8 @@ classe Impostazioni(DialogoBase):
                 w.pack(fill="x")
             altrimenti:
                 w.grid(row=riga, column=1, sticky="we" se non (tipo_ in ("si_no", "numero") o tipo_.startswith("scelta:")) altrimenti "w", padx=12, pady=5)
+            se tipo_ == "si_no":
+                suggerisci(w, etichetta + "\nSpunta per attivare, togli la spunta per disattivare", c)
             se_stesso.var[percorso] = (var, w, tipo_, valore)
             se con_lato:
                 lato = tk.Frame(cella, background=c["pannello"])
@@ -246,6 +249,7 @@ classe Impostazioni(DialogoBase):
                                     foreground=c["accento"], font=("Segoe UI", 9, "underline"))
                     link.pack(side="left")
                     link.bind("<Button-1>", lambda evento, u=indirizzo: webbrowser.open(u))
+                    suggerisci(link, "Apre nel browser la pagina del fornitore dove si crea la chiave", c)
                     link.indirizzo = indirizzo
                     se_stesso.link[percorso] = link
                 se percorso in RICERCA_MODELLI:
@@ -295,6 +299,7 @@ classe Impostazioni(DialogoBase):
             campione = tk.Label(griglia, text="   ", width=3, relief="solid", borderwidth=1)
             campione.grid(row=riga, column=col + 2, padx=(0, 14))
             campione.bind("<Button-1>", lambda ev, v=var, k=chiave: se_stesso._scegli_colore(v, k))
+            suggerisci(campione, "Colore attuale: clic per sceglierne un altro", c)
             var.trace_add("write", lambda *a, v=var, larghezza=campione: se_stesso._aggiorna_campione(v, larghezza))
             se_stesso.var_colori[chiave] = (var, campione)
         tk.Button(pagina, text="Ripristina i colori del tema", command=se_stesso._azzera_colori,
