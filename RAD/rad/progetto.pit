@@ -356,8 +356,30 @@ definisci cartella_da_aprire(percorso):
         cartella = sopra
 
 
-definisci tipo_file(percorso):
-    """Categoria di un file: codice, form, immagine, json, tabella, testo, binario."""
+LIMITE_JSON_SCONOSCIUTO = 20 * 1024 * 1024        # oltre questa dimensione un file di estensione sconosciuta non si prova a leggere come JSON
+
+
+definisci e_json(percorso):
+    """True se il file è un JSON valido che inizia con { o [ (per riconoscere i JSON con un'estensione tutta loro, come .casi)."""
+    prova:
+        se os.path.getsize(percorso) > LIMITE_JSON_SCONOSCIUTO:
+            ritorna Falso
+        con open(percorso, encoding="utf-8") come f:
+            testo_ = f.read()
+    eccetto (OSError, UnicodeDecodeError):
+        ritorna Falso
+    se testo_.lstrip()[:1] non in ("{", "["):
+        ritorna Falso
+    prova:
+        json.loads(testo_)
+    eccetto ValueError:
+        ritorna Falso
+    ritorna Vero
+
+
+definisci tipo_file(percorso, contenuto=Falso):
+    """Categoria di un file: codice, form, immagine, json, tabella, testo, binario.
+    Con `contenuto` un file di estensione sconosciuta che è un JSON valido risulta «json» (lo si legge: non farlo per un elenco di file)."""
     nome = os.path.basename(percorso).lower()
     estensione = os.path.splitext(nome)[1]
     se nome.endswith(".mattonelle.json"):
@@ -385,7 +407,7 @@ definisci tipo_file(percorso):
         se b"\0" in blocco:
             ritorna "binario"
         blocco.decode("utf-8")
-        ritorna "testo"
+        ritorna "json" se contenuto e e_json(percorso) altrimenti "testo"
     eccetto (OSError, UnicodeDecodeError):
         ritorna "binario"
 

@@ -1,0 +1,55 @@
+"""I JSON con un'estensione tutta loro (come .casi) si aprono nel visualizzatore JSON; gli altri file non cambiano."""
+importa sys, os, tempfile, json
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad.config importa Configurazione
+da rad.finestra importa Applicazione
+da rad.progetto importa tipo_file
+da rad.risorse importa VisoreJson
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+cartella = tempfile.mkdtemp()
+
+
+definisci scrivi(nome, testo_, binario=Falso):
+    percorso = os.path.join(cartella, nome)
+    se binario:
+        open(percorso, "wb").write(testo_)
+    altrimenti:
+        open(percorso, "w", encoding="utf-8").write(testo_)
+    ritorna percorso
+
+
+casi = scrivi("Corso.casi", json.dumps({"formato": "x", "casi": [{"id": 1, "rx": "data:image/jpeg;base64," + "QUJD" * 20000}]}))
+verifica(tipo_file(casi) == "testo", "senza guardare dentro (elenco dei file) resta testo")
+verifica(tipo_file(casi, contenuto=Vero) == "json", ".casi con un JSON dentro")
+verifica(tipo_file(scrivi("elenco.dati", "  [1, 2, 3]\n"), contenuto=Vero) == "json", "un elenco JSON con spazi davanti")
+verifica(tipo_file(scrivi("a.json", "non è json"), contenuto=Vero) == "json", "l'estensione .json resta .json (anche se sbagliato)")
+verifica(tipo_file(scrivi("rotto.casi", '{"a": 1,'), contenuto=Vero) == "testo", "un JSON rotto resta testo")
+verifica(tipo_file(scrivi("note.casi", "ciao a tutti {non json}"), contenuto=Vero) == "testo", "testo qualsiasi")
+verifica(tipo_file(scrivi("numero.casi", "123"), contenuto=Vero) == "testo", "un numero non è un file JSON da mostrare")
+verifica(tipo_file(scrivi("vuoto.casi", ""), contenuto=Vero) == "testo", "file vuoto")
+verifica(tipo_file(scrivi("dati.bin", b"\0\1\2{}", binario=Vero), contenuto=Vero) == "binario", "un binario resta binario")
+verifica(tipo_file(scrivi("note.txt", '{"a": 1}'), contenuto=Vero) == "testo", "un .txt con JSON dentro resta testo")
+verifica(tipo_file(scrivi("prog.py", '{"a": 1}'), contenuto=Vero) == "python", "un .py resta Python")
+verifica(tipo_file(scrivi("grande.casi", '{"a": "' + "x" * (21 * 1024 * 1024) + '"}'), contenuto=Vero) == "testo", "oltre il limite di dimensione non si legge")
+
+radice = tk.Tk()
+radice.geometry("1000x600")
+app = Applicazione(radice, Configurazione(os.path.join(cartella, "c.json")), chiedi_avvio=Falso)
+w = app.apri_file(casi)
+radice.update()
+verifica(isinstance(w, VisoreJson), f"apri_file apre .casi nel visualizzatore JSON: {tipo_testo(type(w).__name__)}")
+verifica("valido" in w.stato.cget("text"), "e lo riconosce valido: " + w.stato.cget("text"))
+w2 = app.apri_file(scrivi("note2.casi", "solo testo"))
+verifica(non isinstance(w2, VisoreJson), "un testo con la stessa estensione va nell'editor")
+radice.destroy()
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")

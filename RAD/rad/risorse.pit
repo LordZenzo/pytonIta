@@ -435,7 +435,7 @@ classe VisoreBinario(VisoreBase):
 
 definisci crea_visore(genitore, percorso, colori, config, azioni):
     """Il visualizzatore giusto per il tipo di file, oppure Nessuno (va aperto nell'editor)."""
-    tipo_ = tipo_file(percorso)
+    tipo_ = tipo_file(percorso, contenuto=Vero)
     se tipo_ == "immagine":
         ritorna VisoreImmagine(genitore, percorso, colori, config, azioni)
     se tipo_ == "json":
