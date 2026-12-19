@@ -16,6 +16,11 @@ PitStudio è scritto in pytonIta (file `.pit`) e gira con l'interprete `pitonit`
 | **Assistente AI** | chat con Claude che *usa l'ambiente*: legge e scrive file, modifica il codice, controlla la sintassi, esegue i programmi, apre file, disegna finestre nel progettista, esplora le librerie italiane. Conferme configurabili prima di scrivere/eseguire |
 | **Impostazioni** | tutto è configurabile (Strumenti → Impostazioni): editor, tema (scuro/chiaro + colori personalizzati), esecuzione, AI, scorciatoie. Salvate in `~\.rad\config.json` |
 
+## Novità della 2.53
+
+- **Un file con una riga lunghissima non blocca più PitStudio:** un JSON da mezzo mega su una sola riga piantava l'editor (la ricerca della parentesi compagna era lentissima). Ora è immediata.
+- **JSON con un'estensione tutta loro** (per esempio `.casi`): se il contenuto è un JSON valido, si apre nel visualizzatore JSON con l'albero, non nell'editor di testo.
+
 ## Novità della 2.52
 
 - **«Crea l'eseguibile» con la percentuale:** la barra mostra l'avanzamento (indicativo) e la fase in corso; è piena solo se la costruzione riesce, vuota se fallisce o la fermi. Dalla seconda volta la stima usa le durate misurate.
