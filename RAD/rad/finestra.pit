@@ -738,7 +738,7 @@ classe Applicazione:
         """La finestra delle lezioni (una sola): leggere, fare il quiz e gli esercizi, chiedere al professore."""
         da rad.lezioni_ui importa FinestraLezioni
         se se_stesso.config_.ottieni("avvio.linguaggio", "pit") == "py":
-            messagebox.showinfo("Lezioni", "Le lezioni in Python arriveranno con la versione 2.51.\nPer quelle in pytonIta scegli il linguaggio dalla finestra di avvio (File → Finestra di avvio).",
+            messagebox.showinfo("Lezioni", "Le lezioni in Python arriveranno in una prossima versione.\nPer quelle in pytonIta scegli il linguaggio dalla finestra di avvio (File → Finestra di avvio).",
                                 parent=se_stesso.radice)
             ritorna Nessuno
         f = getattr(se_stesso, "_finestra_lezioni", Nessuno)
@@ -2019,7 +2019,7 @@ classe Applicazione:
     definisci apri_esercizi(se_stesso):
         """Apre la finestra degli esercizi. Se non c'è un progetto aperto ne crea uno («Esercizi») dove l'allievo scrive il codice."""
         se se_stesso.config_.ottieni("avvio.linguaggio", "pit") == "py":
-            messagebox.showinfo("Esercizi", "Gli esercizi in Python arriveranno con la versione 2.51.", parent=se_stesso.radice)
+            messagebox.showinfo("Esercizi", "Gli esercizi in Python arriveranno in una prossima versione.", parent=se_stesso.radice)
             ritorna Nessuno
         se non se_stesso.progetto:
             cartella = os.path.join(CARTELLA_PROGETTI, "Esercizi")

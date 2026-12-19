@@ -23,4 +23,4 @@ I moduli che PitStudio copia nel progetto (grafico, fonte dati, stampa…) sono 
 
 ## Cosa non c'è ancora
 
-Le **lezioni**, i **quiz** e gli **esercizi guidati** sono solo in pytonIta. La versione in Python è prevista per la 2.51.
+Le **lezioni**, i **quiz** e gli **esercizi guidati** sono solo in pytonIta. Quelli in Python arriveranno in una prossima versione.

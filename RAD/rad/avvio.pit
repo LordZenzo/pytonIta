@@ -63,7 +63,7 @@ classe DialogoAvvio(DialogoBase):
         righe = se_stesso.riga_lezione.winfo_children()
         righe[0].configure(foreground=se_stesso.colori["tenue" se python altrimenti "primo_piano"])
         se python:
-            righe[1].configure(text="Le lezioni in Python arriveranno con la versione 2.51")
+            righe[1].configure(text="Le lezioni in Python arriveranno in una prossima versione")
         altrimenti:
             righe[1].configure(text="Impara a programmare in italiano, passo passo, con quiz ed esercizi")
 
