@@ -13,6 +13,7 @@ importa shutil
 importa subprocess
 importa sys
 importa threading
+importa time
 importa zipfile
 importa tkinter come tk
 da tkinter importa ttk, messagebox, filedialog
@@ -143,6 +144,21 @@ definisci leggi_impostazioni(origine):
             ritorna dict(json.load(f).get("exe") o {})
     eccetto (OSError, ValueError):
         ritorna {}
+
+
+definisci salvate_durate(origine):
+    """Le durate delle fasi misurate l'ultima volta (dizionario fase → secondi)."""
+    d = leggi_impostazioni(origine).get("durate")
+    ritorna dict(d) se isinstance(d, dict) altrimenti {}
+
+
+definisci salva_durate(origine, durate):
+    """Aggiorna le durate misurate (le fasi non toccate stavolta restano quelle di prima)."""
+    dati = leggi_impostazioni(origine)
+    vecchie = salvate_durate(origine)
+    vecchie.update({f: v per f, v in durate.items() se f in DURATE_PREDEFINITE})
+    dati["durate"] = vecchie
+    salva_impostazioni(origine, dati)
 
 
 definisci salva_impostazioni(origine, dati):
@@ -397,6 +413,90 @@ definisci costruisci_setup(python, build, dist, exe, opzioni, scrivi, fermato=Ne
     ritorna percorso
 
 
+# ---------------------------------------------------------------- percentuale di avanzamento (indicativa)
+# Le fasi sono quelle che il programma annuncia (1/4 … 4/4, firma, Setup). Ognuna ha una durata attesa: all'inizio quella di default, poi quella
+# misurata l'ultima volta (salvata nel progetto). Dentro la fase la barra cresce col tempo e salta avanti quando PyInstaller dice a che punto è.
+FASI = {"converti": "Converto il progetto", "ambiente": "Preparo l'ambiente", "librerie": "Installo PyInstaller e le librerie",
+        "pyinstaller": "Costruisco l'eseguibile", "firma": "Firmo l'eseguibile", "setup": "Costruisco il Setup", "firma_setup": "Firmo il Setup"}
+DURATE_PREDEFINITE = {"converti": 8.0, "ambiente": 4.0, "librerie": 25.0, "pyinstaller": 70.0, "firma": 6.0, "setup": 45.0, "firma_setup": 6.0}
+# (testo nel registro di PyInstaller, frazione della fase già fatta)
+TAPPE_PYINSTALLER = (("Analyzing", 0.05), ("Building PYZ", 0.55), ("Building PKG", 0.75), ("Building EXE", 0.88), ("Build complete", 0.97))
+INIZI_FASE = (("1/4", "converti"), ("2/4", "ambiente"), ("3/4", "librerie"), ("4/4", "pyinstaller"), ("Firmo l'eseguibile", "firma"),
+              ("Costruisco il programma di installazione", "setup"), ("Firmo il programma di installazione", "firma_setup"))
+
+
+definisci fasi_previste(opzioni):
+    """Le fasi che questa costruzione attraverserà, in ordine."""
+    fasi = ["converti", "ambiente", "librerie", "pyinstaller"]
+    se getattr(opzioni, "firma", Nessuno):
+        fasi.append("firma")
+    se getattr(opzioni, "crea_setup", Falso) e os.name == "nt":
+        fasi.append("setup")
+        se getattr(opzioni, "firma", Nessuno):
+            fasi.append("firma_setup")
+    ritorna fasi
+
+
+classe Avanzamento:
+    """Stima della percentuale mentre si costruisce. riga(testo) per ogni riga del registro, percentuale() quando serve ridisegnare la barra.
+    Mai oltre il 99 % da sola: il 100 % lo mette finito(). `orologio` si può sostituire per provarla."""
+
+    definisci __inizializza__(se_stesso, fasi, durate=Nessuno, orologio=time.monotonic):
+        se_stesso.fasi = tipo_lista(fasi)
+        durate = durate o {}
+        se_stesso.attese = {f: max(1.0, float(durate.get(f) o DURATE_PREDEFINITE[f])) per f in se_stesso.fasi}
+        se_stesso.totale = sum(se_stesso.attese.values())
+        se_stesso.orologio = orologio
+        se_stesso.corrente = Nessuno
+        se_stesso.inizio_fase = 0.0
+        se_stesso.misurate = {}
+        se_stesso.minimo = 0.0               # frazione della fase raggiunta dalle tappe di PyInstaller
+        se_stesso.ultima = 0.0
+
+    definisci _prima_della(se_stesso, fase):
+        ritorna sum(se_stesso.attese[f] per f in se_stesso.fasi[:se_stesso.fasi.index(fase)])
+
+    definisci _entra(se_stesso, fase):
+        ora = se_stesso.orologio()
+        se se_stesso.corrente:
+            se_stesso.misurate[se_stesso.corrente] = ora - se_stesso.inizio_fase
+        se_stesso.corrente = fase
+        se_stesso.inizio_fase = ora
+        se_stesso.minimo = 0.0
+
+    definisci riga(se_stesso, testo_):
+        testo_ = testo_.strip()
+        per inizio, fase in INIZI_FASE:
+            se testo_.startswith(inizio) e fase in se_stesso.fasi e fase != se_stesso.corrente:
+                se_stesso._entra(fase)
+                ritorna Nessuno
+        se se_stesso.corrente == "pyinstaller":
+            per segno, frazione in TAPPE_PYINSTALLER:
+                se segno in testo_ e frazione > se_stesso.minimo:
+                    se_stesso.minimo = frazione
+
+    definisci percentuale(se_stesso):
+        """0–99, mai in discesa."""
+        se non se_stesso.corrente:
+            ritorna int(se_stesso.ultima)
+        durata = se_stesso.attese[se_stesso.corrente]
+        trascorso = se_stesso.orologio() - se_stesso.inizio_fase
+        frazione = max(se_stesso.minimo, min(0.95, trascorso / durata))
+        valore = 100.0 * (se_stesso._prima_della(se_stesso.corrente) + frazione * durata) / se_stesso.totale
+        se_stesso.ultima = max(se_stesso.ultima, min(99.0, valore))
+        ritorna int(se_stesso.ultima)
+
+    definisci testo_fase(se_stesso):
+        ritorna FASI.get(se_stesso.corrente, "Parto…")
+
+    definisci durate_misurate(se_stesso):
+        """Quanto è durata ogni fase (compresa quella in corso): si salva nel progetto per stimare meglio la volta dopo."""
+        risultato = dict(se_stesso.misurate)
+        se se_stesso.corrente:
+            risultato[se_stesso.corrente] = se_stesso.orologio() - se_stesso.inizio_fase
+        ritorna {f: round(v, 1) per f, v in risultato.items() se v > 0}
+
+
 definisci costruisci(origine, opzioni, scrivi, fermato=Nessuno):
     """Costruisce l'eseguibile. scrivi(testo) riceve l'avanzamento. Ritorna un dizionario: ok, exe, errore, cartella, setup, avvisi."""
     risultato = {"ok": Falso, "exe": "", "errore": "", "cartella": "", "setup": "", "avvisi": []}
@@ -599,8 +699,13 @@ classe DialogoEseguibile(DialogoBase):
         se_stesso.registro.configure(yscrollcommand=barra.set)
         barra.pack(side="right", fill="y")
         se_stesso.registro.pack(side="left", fill="both", expand=Vero)
-        se_stesso.progresso = ttk.Progressbar(se_stesso, mode="indeterminate")
-        se_stesso.progresso.grid(row=16, column=0, columnspan=3, sticky="we", padx=14)
+        riga_barra = tk.Frame(se_stesso, background=c["pannello"])
+        riga_barra.grid(row=16, column=0, columnspan=3, sticky="we", padx=14)
+        se_stesso.testo_avanzamento = tk.Label(riga_barra, text="", anchor="e", width=40, background=c["pannello"], foreground=c["tenue"])
+        se_stesso.testo_avanzamento.pack(side="right", padx=(8, 0))
+        se_stesso.progresso = ttk.Progressbar(riga_barra, mode="determinate", maximum=100)
+        se_stesso.progresso.pack(side="left", fill="x", expand=Vero)
+        se_stesso.avanzamento = Nessuno
         fondo = tk.Frame(se_stesso, background=c["pannello"])
         fondo.grid(row=17, column=0, columnspan=3, sticky="e", padx=14, pady=10)
         se_stesso.pulsante_chiudi = tk.Button(fondo, text="Chiudi", command=se_stesso._chiudi, background=c["pulsante"], foreground=c["primo_piano"], relief="flat", padx=12)
@@ -660,7 +765,7 @@ classe DialogoEseguibile(DialogoBase):
         # si ricordano le scelte (non la password) nel manifesto del progetto
         salva_impostazioni(se_stesso.origine, {"versione": opzioni.versione, "autore": opzioni.autore, "descrizione": opzioni.descrizione,
                                                "setup": opzioni.crea_setup, "pfx": se_stesso.var_pfx.get().strip(), "dati_accanto": opzioni.dati_accanto,
-                                               "interprete": opzioni.interprete})
+                                               "interprete": opzioni.interprete, "durate": salvate_durate(se_stesso.origine)})
         se_stesso.ferma_richiesto = Falso
         se_stesso.esito = Nessuno
         se_stesso.registro.configure(state="normal")
@@ -669,7 +774,8 @@ classe DialogoEseguibile(DialogoBase):
         se_stesso.pulsante_avvia.configure(state="disabled")
         se_stesso.pulsante_ferma.configure(state="normal")
         se_stesso.pulsante_cartella.configure(state="disabled")
-        se_stesso.progresso.start(12)
+        se_stesso.avanzamento = Avanzamento(fasi_previste(opzioni), salvate_durate(se_stesso.origine))
+        se_stesso._disegna_avanzamento()
 
         definisci lavoro():
             se_stesso.esito = costruisci(se_stesso.origine, opzioni, se_stesso.coda.put, lambda: se_stesso.ferma_richiesto)
@@ -686,15 +792,33 @@ classe DialogoEseguibile(DialogoBase):
                     se_stesso._finito()
                     ritorna
                 se_stesso._scrivi(riga)
+                se se_stesso.avanzamento:
+                    se_stesso.avanzamento.riga(riga)
         eccetto queue.Empty:
             passa
+        se_stesso._disegna_avanzamento()
         se_stesso.after(100, se_stesso._pompa)
 
+    definisci _disegna_avanzamento(se_stesso):
+        se non se_stesso.avanzamento:
+            ritorna
+        p = se_stesso.avanzamento.percentuale()
+        se_stesso.progresso.configure(value=p)
+        se_stesso.testo_avanzamento.configure(text=f"{p} %   {se_stesso.avanzamento.testo_fase()}")
+
     definisci _finito(se_stesso):
-        se_stesso.progresso.stop()
         se_stesso.pulsante_avvia.configure(state="normal")
         se_stesso.pulsante_ferma.configure(state="disabled")
         elemento = se_stesso.esito o {}
+        se elemento.get("ok"):
+            se_stesso.progresso.configure(value=100)                     # piena solo se è andata bene
+            se_stesso.testo_avanzamento.configure(text="100 %   Fatto")
+            se se_stesso.avanzamento:
+                salva_durate(se_stesso.origine, se_stesso.avanzamento.durate_misurate())
+        altrimenti:
+            se_stesso.progresso.configure(value=0)
+            se_stesso.testo_avanzamento.configure(text="Interrotto" se elemento.get("errore") == "Interrotto." altrimenti "Non riuscito")
+        se_stesso.avanzamento = Nessuno
         se elemento.get("ok"):
             se_stesso.pulsante_cartella.configure(state="normal")
             se_stesso._scrivi("")

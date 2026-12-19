@@ -1,0 +1,104 @@
+"""«Crea l'eseguibile»: percentuale di avanzamento (indicativa), barra piena solo a lavoro riuscito, durate ricordate nel progetto."""
+importa sys, os, tempfile, json
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad.config importa Configurazione
+da rad.tema importa colori
+da rad importa crea_exe
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+classe Orologio:
+    definisci __inizializza__(se_stesso):
+        se_stesso.t = 100.0
+
+    definisci __chiama__(se_stesso):
+        ritorna se_stesso.t
+
+
+# --- le fasi previste dipendono dalle opzioni
+base = crea_exe.Opzioni("P")
+verifica(crea_exe.fasi_previste(base) == ["converti", "ambiente", "librerie", "pyinstaller"], f"fasi di base: {crea_exe.fasi_previste(base)}")
+completa = crea_exe.Opzioni("P", crea_setup=Vero, firma={"pfx": "x", "password": "", "marca": ""})
+verifica(crea_exe.fasi_previste(completa) == ["converti", "ambiente", "librerie", "pyinstaller", "firma", "setup", "firma_setup"], "con Setup e firma")
+
+# --- la stima: sale, non scende, non arriva mai a 100 da sola
+ora = Orologio()
+a = crea_exe.Avanzamento(crea_exe.fasi_previste(base), orologio=ora)
+verifica(a.percentuale() == 0, "parte da zero")
+a.riga("1/4  Converto il progetto in Python…")
+visti = [a.percentuale()]
+per _ in intervallo_di(40):
+    ora.t += 5
+    visti.append(a.percentuale())
+verifica(visti == sorted(visti), "mai in discesa")
+verifica(max(visti) <= 99, "mai oltre 99 da sola")
+verifica(max(visti) < 15, f"dentro la prima fase resta nella sua parte: {max(visti)}")
+ora.t += 3
+a.riga("2/4  Uso l'interprete di PitStudio")
+ora.t += 3
+a.riga("3/4  Installo PyInstaller")
+p3 = a.percentuale()
+ora.t += 3
+a.riga("4/4  Costruisco l'eseguibile (può richiedere qualche minuto)…")
+p4 = a.percentuale()
+verifica(p4 > p3 > 0, f"entrando nelle fasi la barra salta avanti: {p3} {p4}")
+a.riga("1234 INFO: Building PYZ (ZlibCompressor) ...")
+p_pyz = a.percentuale()
+verifica(p_pyz > p4, f"le tappe di PyInstaller fanno avanzare: {p4} → {p_pyz}")
+a.riga("15884 INFO: Building EXE from EXE-00.toc completed successfully.")
+verifica(a.percentuale() >= p_pyz, "una tappa non fa tornare indietro")
+verifica("eseguibile" in a.testo_fase(), "il testo dice la fase")
+ora.t += 2
+d = a.durate_misurate()
+verifica(set(d) >= {"converti", "ambiente", "librerie", "pyinstaller"}, f"durate misurate: {d}")
+
+# --- con le durate della volta prima la stima si adatta
+orologio2 = Orologio()
+b = crea_exe.Avanzamento(crea_exe.fasi_previste(base), {"converti": 100, "ambiente": 1, "librerie": 1, "pyinstaller": 1}, orologio2)
+b.riga("1/4  Converto")
+orologio2.t += 50
+verifica(b.percentuale() > 40, f"la fase lunga pesa quasi tutto: {b.percentuale()}")
+
+# --- la finestra: barra determinata, piena solo se riuscito, durate salvate
+origine = os.path.join(tempfile.mkdtemp(), "Prova")
+os.makedirs(origine)
+open(os.path.join(origine, "progetto.rad.json"), "w", encoding="utf-8").write('{"nome": "Prova", "principale": "principale.pit", "exe": {"autore": "io"}}')
+cfg = Configurazione(os.path.join(tempfile.mkdtemp(), "c.json"))
+radice = tk.Tk()
+radice.geometry("900x600+20+20")
+d = crea_exe.DialogoEseguibile(radice, colori(cfg), origine)
+d.withdraw()
+radice.update()
+verifica(str(d.progresso.cget("mode")) == "determinate", "la barra non è più a scorrimento")
+d.avanzamento = crea_exe.Avanzamento(crea_exe.fasi_previste(base))
+d.avanzamento.riga("1/4  Converto")
+d._disegna_avanzamento()
+verifica("%" in d.testo_avanzamento.cget("text") e "Converto" in d.testo_avanzamento.cget("text"), "testo accanto alla barra: " + d.testo_avanzamento.cget("text"))
+d.esito = {"ok": Vero, "setup": "", "avvisi": []}
+d._finito()
+verifica(float(d.progresso.cget("value")) == 100 e d.testo_avanzamento.cget("text").startswith("100 %"), "riuscito: barra piena")
+verifica("converti" in crea_exe.salvate_durate(origine), f"durate salvate nel progetto: {crea_exe.salvate_durate(origine)}")
+verifica(crea_exe.leggi_impostazioni(origine).get("autore") == "io", "le altre scelte restano")
+d.avanzamento = crea_exe.Avanzamento(crea_exe.fasi_previste(base))
+d.esito = {"ok": Falso, "errore": "PyInstaller non è riuscito"}
+d._finito()
+verifica(float(d.progresso.cget("value")) == 0 e d.testo_avanzamento.cget("text") == "Non riuscito", "fallito: barra vuota")
+d.esito = {"ok": Falso, "errore": "Interrotto."}
+d._finito()
+verifica(d.testo_avanzamento.cget("text") == "Interrotto", "fermato: «Interrotto»")
+# le durate sopravvivono a un nuovo salvataggio delle scelte
+d.var_autore.set("tu")
+salvate_prima = crea_exe.salvate_durate(origine)
+crea_exe.salva_impostazioni(origine, {"autore": "tu", "durate": crea_exe.salvate_durate(origine)})
+verifica(crea_exe.salvate_durate(origine) == salvate_prima, "durate conservate")
+d.destroy()
+radice.destroy()
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")
