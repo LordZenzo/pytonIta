@@ -6,6 +6,7 @@ Chi riceve l'.exe non ha bisogno di nulla. L'ambiente di costruzione (PyInstalle
 Oltre all'.exe (Windows): le informazioni di versione (nome, versione, autore: si vedono in «Proprietà → Dettagli»), un programma di installazione
 Setup_<nome>.exe (fatto con lo stesso PyInstaller, vedi modelli_codice/setup_modello.py) e la firma facoltativa con signtool.
 """
+importa hashlib
 importa json
 importa os
 importa queue
@@ -230,8 +231,72 @@ definisci scegli_costruttore(scelta="auto"):
 
 
 definisci cartella_librerie(origine):
-    """Dove, nella modalità «proprio», si installano PyInstaller e le librerie del progetto (pip --target)."""
+    """Dove, nella modalità «proprio», si installano le librerie del progetto (quelle di requirements.txt: pip --target).
+    PyInstaller sta a parte e vale per tutti i progetti (cartella_pyinstaller)."""
     ritorna os.path.join(cartella_build(origine), "librerie")
+
+
+definisci cartella_pyinstaller():
+    """PyInstaller (con le sue dipendenze) si installa una volta sola per tutti i progetti, accanto alle librerie di PitStudio."""
+    ritorna os.path.join(os.path.expanduser("~"), ".rad", "costruzione", "pyinstaller")
+
+
+definisci pyinstaller_pronto(cartella=Nessuno):
+    ritorna os.path.isdir(os.path.join(cartella o cartella_pyinstaller(), "PyInstaller"))
+
+
+definisci impronta_requisiti(percorso):
+    """Impronta di requirements.txt (testo vuoto se il file non c'è o è vuoto): cambia quando cambiano le librerie volute."""
+    prova:
+        con open(percorso, "rb") come f:
+            dati = f.read().strip()
+    eccetto OSError:
+        ritorna ""
+    ritorna hashlib.sha256(dati).hexdigest() se dati altrimenti ""
+
+
+definisci _marcatore_librerie(origine):
+    ritorna os.path.join(cartella_librerie(origine), ".requisiti")
+
+
+definisci librerie_progetto_pronte(origine, requisiti):
+    """True se le librerie di requirements.txt sono già installate (o non ce ne sono): serve solo la stessa impronta dell'ultima volta."""
+    impronta = impronta_requisiti(requisiti)
+    se non impronta:
+        ritorna Vero
+    prova:
+        con open(_marcatore_librerie(origine), encoding="utf-8") come f:
+            ritorna f.read().strip() == impronta
+    eccetto OSError:
+        ritorna Falso
+
+
+definisci segna_librerie_installate(origine, requisiti):
+    os.makedirs(cartella_librerie(origine), exist_ok=Vero)
+    con open(_marcatore_librerie(origine), "w", encoding="utf-8") come f:
+        f.write(impronta_requisiti(requisiti))
+
+
+definisci togli_librerie_vecchie(origine):
+    """Nelle versioni precedenti PyInstaller era copiato in ogni progetto, mischiato alle sue librerie: si cancella quella cartella (si rifà da sola,
+    senza PyInstaller). Ritorna True se l'ha tolta."""
+    librerie = cartella_librerie(origine)
+    se os.path.isdir(os.path.join(librerie, "PyInstaller")):
+        shutil.rmtree(librerie, ignore_errors=Vero)
+        ritorna Vero
+    ritorna Falso
+
+
+definisci piano_installazione(python, origine, requisiti, pyinstaller=Nessuno):
+    """Che cosa serve installare prima di costruire: [(descrizione, comando, cartella)] (vuoto se è tutto pronto)."""
+    pyinstaller = pyinstaller o cartella_pyinstaller()
+    base = [python, "-m", "pip", "install", "--disable-pip-version-check", "-q"]
+    piano = []
+    se non pyinstaller_pronto(pyinstaller):
+        piano.append(("PyInstaller (solo la prima volta, serve internet; poi vale per tutti i progetti)", base + ["--target", pyinstaller, "pyinstaller"], pyinstaller))
+    se non librerie_progetto_pronte(origine, requisiti):
+        piano.append(("le librerie del progetto (requirements.txt)", base + ["--upgrade", "--target", cartella_librerie(origine), "-r", requisiti], cartella_librerie(origine)))
+    ritorna piano
 
 
 definisci cartella_build(origine):
@@ -538,14 +603,18 @@ definisci costruisci(origine, opzioni, scrivi, fermato=Nessuno):
             scrivi("     gli errori del programma saranno registrati in errori.log (e mostrati con un avviso, se il programma non ha la finestra nera).")
         pacchetti = ["pyinstaller"]
         requisiti = os.path.join(sorgente, "requirements.txt")
+        piano = []
         se modo == "proprio":
             py = python
             librerie = cartella_librerie(origine)
+            se togli_librerie_vecchie(origine):
+                scrivi("     tolta la vecchia cartella delle librerie del progetto (conteneva una copia di PyInstaller).")
             os.makedirs(librerie, exist_ok=Vero)
-            ambiente = dict(os.environ, PITONIT_PERCORSI=librerie)         # pitonit trova qui PyInstaller e le librerie del progetto
+            # le librerie del progetto prima, poi PyInstaller (condiviso): pitonit le cerca in quest'ordine
+            ambiente = dict(os.environ, PITONIT_PERCORSI=os.pathsep.join([librerie, cartella_pyinstaller()]))
             ambiente.pop("PYTHONPATH", Nessuno)
             scrivi("2/4  Uso l'interprete di PitStudio: non serve installare Python.")
-            comando = [py, "-m", "pip", "install", "--disable-pip-version-check", "-q", "--target", librerie] + pacchetti
+            piano = piano_installazione(py, origine, requisiti)
         altrimenti:
             venv = os.path.join(build, "venv")
             py = python_del_venv(origine)
@@ -557,12 +626,20 @@ definisci costruisci(origine, opzioni, scrivi, fermato=Nessuno):
             altrimenti:
                 scrivi("2/4  Uso l'ambiente di costruzione già pronto.")
             comando = [py, "-m", "pip", "install", "--disable-pip-version-check", "-q"] + pacchetti
-        scrivi("3/4  Installo PyInstaller e le librerie del progetto (serve internet la prima volta)…")
-        se os.path.exists(requisiti):
-            comando += ["-r", requisiti]
-        se _esegui(comando, scrivi, build, fermato, ambiente=ambiente) != 0:
-            risultato["errore"] = "Installazione delle librerie non riuscita: controlla la connessione a internet e leggi il registro qui sopra."
-            ritorna risultato
+            se os.path.exists(requisiti):
+                comando += ["-r", requisiti]
+            piano = [("PyInstaller e le librerie del progetto (serve internet la prima volta)", comando, Nessuno)]
+        se piano:
+            scrivi("3/4  Installo " + ("; ".join(p[0] per p in piano)) + "…")
+        altrimenti:
+            scrivi("3/4  PyInstaller e le librerie del progetto sono già pronti.")
+        per descrizione, comando, destinazione in piano:
+            os.makedirs(destinazione, exist_ok=Vero) se destinazione altrimenti Nessuno
+            se _esegui(comando, scrivi, build, fermato, ambiente=ambiente) != 0:
+                risultato["errore"] = f"Installazione non riuscita ({descrizione}): controlla la connessione a internet e leggi il registro qui sopra."
+                ritorna risultato
+            se destinazione == cartella_librerie(origine):
+                segna_librerie_installate(origine, requisiti)
         scrivi("4/4  Costruisco l'eseguibile (può richiedere qualche minuto)…")
         dist = os.path.join(origine, "dist")
         os.makedirs(dist, exist_ok=Vero)

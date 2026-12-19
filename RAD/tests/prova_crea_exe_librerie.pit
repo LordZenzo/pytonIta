@@ -1,0 +1,68 @@
+"""«Crea l'eseguibile»: PyInstaller condiviso fra i progetti, librerie del progetto a parte (reinstallate solo se requirements.txt cambia)."""
+importa sys, os, tempfile, shutil
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+da rad importa crea_exe
+da rad.progetto importa Progetto
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+base = tempfile.mkdtemp()
+condiviso = os.path.join(base, "pyinstaller")
+origine = os.path.join(base, "Prog")
+os.makedirs(os.path.join(origine, ".rad", "build"))
+requisiti = os.path.join(base, "requirements.txt")
+verifica(os.path.expanduser("~") in crea_exe.cartella_pyinstaller() e crea_exe.cartella_pyinstaller().endswith(os.path.join("costruzione", "pyinstaller")), "cartella condivisa dell'utente")
+
+# nessun PyInstaller, nessun requirements: si installa solo PyInstaller, nella cartella condivisa
+piano = crea_exe.piano_installazione("py", origine, requisiti, condiviso)
+verifica(lunghezza_di(piano) == 1 e condiviso in piano[0][1] e "pyinstaller" in piano[0][1] e "--upgrade" non in piano[0][1], f"solo PyInstaller: {piano}")
+# PyInstaller già c'è: niente da fare
+os.makedirs(os.path.join(condiviso, "PyInstaller"))
+verifica(crea_exe.piano_installazione("py", origine, requisiti, condiviso) == [], "tutto pronto: piano vuoto")
+# arriva un requirements.txt: si installano le librerie del progetto, in aggiornamento, nella cartella del progetto
+open(requisiti, "w").write("numpy==1.0\n")
+piano = crea_exe.piano_installazione("py", origine, requisiti, condiviso)
+verifica(lunghezza_di(piano) == 1 e "--upgrade" in piano[0][1] e crea_exe.cartella_librerie(origine) in piano[0][1] e requisiti in piano[0][1], f"librerie del progetto: {piano}")
+crea_exe.segna_librerie_installate(origine, requisiti)
+verifica(crea_exe.piano_installazione("py", origine, requisiti, condiviso) == [], "dopo l'installazione non si rifà")
+open(requisiti, "w").write("numpy==2.0\n")
+verifica(lunghezza_di(crea_exe.piano_installazione("py", origine, requisiti, condiviso)) == 1, "requirements cambiato: si reinstalla")
+# i progetti con la vecchia cartella (PyInstaller dentro) la perdono
+vecchia = crea_exe.cartella_librerie(origine)
+os.makedirs(os.path.join(vecchia, "PyInstaller"), exist_ok=Vero)
+verifica(crea_exe.togli_librerie_vecchie(origine) e non os.path.exists(vecchia), "la vecchia cartella con PyInstaller si toglie")
+verifica(non crea_exe.togli_librerie_vecchie(origine), "e non si tocca più")
+
+# costruzione vera senza internet: PyInstaller condiviso preso da un progetto che lo ha già (solo lettura)
+ricambio = Nessuno
+per candidato in (r"C:\AppPython\Orbiter\.rad\build\librerie",):
+    se os.path.isdir(os.path.join(candidato, "PyInstaller")):
+        ricambio = candidato
+se ricambio è Nessuno:
+    stampa("(costruzione vera saltata: nessuna copia di PyInstaller da cui partire)")
+altrimenti:
+    vero_condiviso = os.path.join(base, "pyinstaller_vero")
+    shutil.copytree(ricambio, vero_condiviso, ignore=shutil.ignore_patterns(".requisiti"))
+    crea_exe.cartella_pyinstaller = lambda: vero_condiviso
+    progetto = os.path.join(base, "ProvaCondiviso")
+    Progetto.nuovo(progetto, "ProvaCondiviso", "console")
+    # un progetto «vecchio»: PyInstaller copiato dentro le sue librerie
+    os.makedirs(os.path.join(crea_exe.cartella_librerie(progetto), "PyInstaller"))
+    righe = []
+    r = crea_exe.costruisci(progetto, crea_exe.Opzioni("ProvaCondiviso"), righe.append)
+    testo_ = "\n".join(righe)
+    verifica(r["ok"] e os.path.exists(r["exe"]), "la costruzione riesce: " + r["errore"])
+    verifica("3/4  PyInstaller e le librerie del progetto sono già pronti." in testo_, "salta l'installazione: " + testo_[:600])
+    verifica("WARNING" non in testo_ e "already exists" non in testo_, "nessun WARNING")
+    verifica("tolta la vecchia cartella" in testo_, "migra il progetto vecchio")
+    righe2 = []
+    r2 = crea_exe.costruisci(progetto, crea_exe.Opzioni("ProvaCondiviso"), righe2.append)
+    verifica(r2["ok"] e "WARNING" non in "\n".join(righe2), "la seconda costruzione è pulita")
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")
