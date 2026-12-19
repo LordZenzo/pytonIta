@@ -213,7 +213,9 @@ definisci applica(widget, c):
         ritorna      # l'anteprima di una finestra mantiene l'aspetto che avrà la finestra vera
     cl = widget.winfo_class()
     prova:
-        se cl in ("Frame", "Toplevel", "Tk", "Labelframe"):
+        se getattr(widget, "_tema_proprio", Falso) e cl in ("Frame", "Label", "Button"):
+            passa                    # colori propri (es. la striscia gialla della chiave mancante): il tema non li tocca
+        altrimenti_se cl in ("Frame", "Toplevel", "Tk", "Labelframe"):
             widget.configure(background=c["pannello"])
         altrimenti_se cl == "Label":
             widget.configure(background=c["pannello"], foreground=c["primo_piano"])

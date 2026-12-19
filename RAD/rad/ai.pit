@@ -259,6 +259,12 @@ classe ClienteBase:
             k = os.environ.get(v, "").strip()
         ritorna k
 
+    definisci chiave_da_ambiente(se_stesso):
+        """True se la chiave non sta nelle Impostazioni ma arriva da una variabile d'ambiente (es. OPENAI_API_KEY)."""
+        se (se_stesso.config_.ottieni(se_stesso.chiave_config, "") o "").strip():
+            ritorna Falso
+        ritorna bool(se_stesso.chiave())
+
     definisci _chiave_o_errore(se_stesso):
         k = se_stesso.chiave()
         se non k:

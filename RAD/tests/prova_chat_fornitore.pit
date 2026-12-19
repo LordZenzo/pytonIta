@@ -1,0 +1,112 @@
+"""La chat: casella del fornitore (salvata in config.json), striscia gialla della chiave mancante, pulsante Claude Code solo con Claude."""
+importa sys, os, tempfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad.config importa Configurazione
+da rad.finestra importa Applicazione
+da rad importa ai
+
+errori = []
+
+
+definisci verifica(c, m):
+    se non c:
+        errori.append(m)
+        stampa("ERRORE:", m)
+
+
+# le chiavi dell'ambiente non devono falsare la prova
+per v in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY"):
+    os.environ.pop(v, Nessuno)
+
+file_config = os.path.join(tempfile.mkdtemp(), "config.json")
+cfg = Configurazione(file_config)
+radice = tk.Tk()
+radice.geometry("900x700")
+app = Applicazione(radice, cfg, chiedi_avvio=Falso)
+app.mostra_chat()
+radice.update()
+chat = app.chat
+
+
+definisci striscia_visibile():
+    radice.update()
+    ritorna bool(chat.striscia_chiave.winfo_manager())
+
+
+definisci claude_visibile():
+    ritorna bool(chat.pulsante_claude.winfo_manager())
+
+
+# ordine dell'intestazione: fornitore, poi modello (a destra)
+verifica(chat.selettore_fornitore.winfo_x() < chat.selettore.winfo_x(), "il fornitore sta a sinistra del modello")
+verifica(chat.pulsante_claude.cget("text") == "⌨ Terminale Claude Code", "nome del pulsante")
+
+# Claude senza chiave: striscia e pulsante
+verifica(striscia_visibile(), "con Claude e senza chiave la striscia c'è")
+verifica("Claude" in chat.titolo_chiave.cget("text") e chat.titolo_chiave.cget("text").startswith("⚠ Manca la chiave API di"), "titolo: " + chat.titolo_chiave.cget("text"))
+verifica("più capace" non in chat.testo_chiave.cget("text"), "con Claude non si dice che Claude è il più capace")
+verifica(claude_visibile(), "pulsante Claude Code con Claude")
+verifica(chat.striscia_chiave.cget("background") == "#ffe08a" e getattr(chat.striscia_chiave, "_tema_proprio", Falso), "colore e _tema_proprio")
+verifica(app.testo_ai.cget("text") == "○  Assistente AI: manca la chiave", "stato in basso senza chiave")
+verifica("Per iniziare inserisci la chiave" non in chat.t.get("1.0", "end"), "niente più messaggio nella cronologia")
+
+# cambio fornitore dalla casella della chat
+chat.var_fornitore.set("Gemini")
+chat._cambia_fornitore()
+radice.update()
+verifica(cfg.ottieni("ai.fornitore") == "gemini", "scelta salvata nella configurazione")
+verifica("Gemini" in chat.titolo_chiave.cget("text"), "la striscia segue il fornitore: " + chat.titolo_chiave.cget("text"))
+verifica("più capace è Claude" in chat.testo_chiave.cget("text"), "con un altro fornitore si consiglia Claude")
+verifica(non claude_visibile(), "il pulsante Claude Code sparisce")
+verifica(chat.var_modello.get().startswith("gemini"), "il modello segue: " + chat.var_modello.get())
+verifica(all(m.startswith("gemini") per m in chat.selettore.cget("values")), "elenco modelli di Gemini")
+verifica(striscia_visibile(), "la striscia resta senza chiave")
+
+# ancora lì dopo aver chiuso e riaperto
+cfg2 = Configurazione(file_config)
+verifica(ai.fornitore_di(cfg2) == "gemini", "dopo la riapertura il fornitore è Gemini")
+
+# arriva la chiave (Impostazioni): la striscia sparisce, lo stato lo dice
+cfg.imposta("ai.chiave_gemini", "chiave-di-prova")
+radice.update()
+verifica(non striscia_visibile(), "con la chiave la striscia sparisce")
+verifica(app.testo_ai.cget("text") == "●  Assistente AI pronto", "stato pronto: " + app.testo_ai.cget("text"))
+cfg.imposta("ai.chiave_gemini", "")
+verifica(striscia_visibile(), "tolta la chiave la striscia torna")
+
+# chiave dalla variabile di sistema
+os.environ["GEMINI_API_KEY"] = "da-ambiente"
+app._aggiorna_stato_ai()
+verifica(non striscia_visibile(), "la variabile d'ambiente basta")
+verifica(app.testo_ai.cget("text") == "●  Assistente AI pronto (chiave dalla variabile di sistema)", "lo stato dice da dove arriva: " + app.testo_ai.cget("text"))
+os.environ.pop("GEMINI_API_KEY")
+
+# Ollama non vuole chiave; poi si torna a Claude e il pulsante ricompare, prima di «Annulla»
+chat.var_fornitore.set("Ollama (locale)")
+chat._cambia_fornitore()
+verifica(non striscia_visibile(), "Ollama: niente striscia")
+chat.var_fornitore.set("Claude")
+chat._cambia_fornitore()
+radice.update()
+verifica(claude_visibile() e striscia_visibile(), "tornando a Claude il pulsante ricompare, e manca la chiave")
+verifica(chat.pulsante_claude.winfo_x() < chat.pulsante_annulla.winfo_x(), "il pulsante sta a sinistra di «Annulla»")
+
+# cambio dalle Impostazioni (notifica generale)
+cfg.imposta("ai.fornitore", "openai", notifica=Falso)
+cfg.notifica("*")
+radice.update()
+verifica(chat.var_fornitore.get() == "OpenAI" e "OpenAI" in chat.titolo_chiave.cget("text") e non claude_visibile(), "le Impostazioni aggiornano la chat")
+
+# il testo va a capo alla larghezza
+chat.striscia_chiave.update_idletasks()
+verifica(int(str(chat.titolo_chiave.cget("wraplength"))) > 100, "wraplength impostato")
+
+# il pulsante apre le Impostazioni sulla pagina giusta
+aperte = []
+app.impostazioni = lambda pagina=Nessuno: aperte.append(pagina)
+chat.pulsante_chiave.invoke()
+verifica(aperte == ["Assistente AI"], f"pagina delle Impostazioni: {aperte}")
+
+radice.destroy()
+stampa("PROVE FALLITE:" se errori altrimenti "tutte le prove superate", errori se errori altrimenti "")

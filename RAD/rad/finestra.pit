@@ -583,8 +583,14 @@ classe Applicazione:
 
     definisci _aggiorna_stato_ai(se_stesso):
         pronta = bool(se_stesso.chat.cliente_pronto()) se hasattr(se_stesso, "chat") altrimenti Falso
-        se_stesso.testo_ai.configure(text="●  Assistente AI pronto" se pronta altrimenti "○  Assistente AI: manca la chiave",
-                                     foreground=se_stesso.colori["ok"] se pronta altrimenti se_stesso.colori["avviso"])
+        testo_ = "●  Assistente AI pronto" se pronta altrimenti "○  Assistente AI: manca la chiave"
+        se pronta:
+            cliente = ai.crea_cliente(se_stesso.config_)
+            se getattr(cliente, "richiede_chiave", Vero) e cliente.chiave_da_ambiente():
+                testo_ += " (chiave dalla variabile di sistema)"
+        se_stesso.testo_ai.configure(text=testo_, foreground=se_stesso.colori["ok"] se pronta altrimenti se_stesso.colori["avviso"])
+        se hasattr(se_stesso, "chat") e hasattr(se_stesso.chat, "striscia_chiave"):
+            se_stesso.chat.aggiorna_striscia()
 
     definisci mostra_pannello_sinistro(se_stesso, chiave):
         """Passa dai file del progetto all'elenco delle librerie (e viceversa)."""
@@ -659,8 +665,7 @@ classe Applicazione:
                 se_stesso.var_schede_in_finestre.set(nuovo_modo)
                 se_stesso._schede_da_spostare(nuovo_modo)
         se percorso in ("*",) o percorso.startswith("ai"):
-            se_stesso.chat.var_modello.set(se_stesso.config_.ottieni(ai.chiave_modello(se_stesso.config_)))
-            se_stesso.chat.selettore.configure(values=ai.modelli_di(se_stesso.config_))
+            se_stesso.chat.aggiorna_fornitore()
 
     definisci impostazioni(se_stesso, pagina=Nessuno):
         Impostazioni(se_stesso.radice, se_stesso.config_, se_stesso.colori, pagina).mostra()

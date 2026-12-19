@@ -65,15 +65,24 @@ classe PannelloChat(tk.Frame):
         se_stesso.pulsante_annulla = tk.Button(testata, text="↶ Annulla", command=lambda: se_stesso.ambiente.annulla_ultima_ai(), state="disabled")
         se_stesso.pulsante_annulla.pack(side="right", padx=3, pady=3)
         suggerisci(se_stesso.pulsante_annulla, "Annulla l'ultima modifica fatta ai file dall'assistente")
-        se_stesso.pulsante_claude = tk.Button(testata, text="⌨ Claude Code", command=lambda: se_stesso.ambiente.apri_claude_code())
-        se_stesso.pulsante_claude.pack(side="right", padx=3, pady=3)
-        suggerisci(se_stesso.pulsante_claude, "Apre Claude Code in un terminale nella cartella del progetto")
+        se_stesso.pulsante_claude = tk.Button(testata, text="⌨ Terminale Claude Code", command=lambda: se_stesso.ambiente.apri_claude_code())
+        suggerisci(se_stesso.pulsante_claude, "Apre una finestra di terminale con Claude Code (con l'abbonamento Claude) nella cartella del progetto")
+        # da destra a sinistra: il modello, poi il fornitore (quindi sullo schermo: fornitore, modello)
         se_stesso.var_modello = tk.StringVar(value=se_stesso.config_.ottieni(ai.chiave_modello(se_stesso.config_)))
         se_stesso.selettore = ttk.Combobox(testata, textvariable=se_stesso.var_modello, width=15,
                                            values=ai.modelli_di(se_stesso.config_))
         se_stesso.selettore.pack(side="right", padx=3)
         se_stesso.selettore.bind("<<ComboboxSelected>>", se_stesso._cambia_modello)
         se_stesso.selettore.bind("<Return>", se_stesso._cambia_modello)
+        se_stesso.var_fornitore = tk.StringVar(value=ai.CLIENTI[ai.fornitore_di(se_stesso.config_)].nome)
+        se_stesso.selettore_fornitore = ttk.Combobox(testata, textvariable=se_stesso.var_fornitore, width=15, state="readonly",
+                                                     values=[ai.CLIENTI[f].nome per f in ai.CLIENTI])
+        se_stesso.selettore_fornitore.pack(side="right", padx=3)
+        se_stesso.selettore_fornitore.bind("<<ComboboxSelected>>", se_stesso._cambia_fornitore)
+        suggerisci(se_stesso.selettore_fornitore, "L'intelligenza artificiale che risponde: ogni fornitore ha le sue chiavi e i suoi modelli")
+        suggerisci(se_stesso.selettore, "Il modello del fornitore scelto")
+        se_stesso._costruisci_striscia_chiave()
+        se_stesso._mostra_pulsante_claude()
 
         # campo di scrittura (in basso)
         basso = tk.Frame(se_stesso)
@@ -121,6 +130,86 @@ classe PannelloChat(tk.Frame):
         se_stesso.t.configure(yscrollcommand=by.set)
         by.pack(side="right", fill="y")
         se_stesso.t.pack(fill="both", expand=Vero)
+
+    # ------------------------------------------------------------ fornitore, striscia della chiave, pulsante Claude Code
+    STRISCIA_SFONDO = "#ffe08a"
+    STRISCIA_TESTO = "#3a2a00"
+
+    definisci _costruisci_striscia_chiave(se_stesso):
+        """Striscia gialla sotto l'intestazione: compare solo se al fornitore scelto manca la chiave (si aggiorna da sola)."""
+        s = tk.Frame(se_stesso, background=se_stesso.STRISCIA_SFONDO)
+        s._tema_proprio = Vero
+        interno = tk.Frame(s, background=se_stesso.STRISCIA_SFONDO)
+        interno._tema_proprio = Vero
+        interno.pack(side="left", fill="x", expand=Vero, padx=8, pady=5)
+        se_stesso.titolo_chiave = tk.Label(interno, anchor="w", justify="left", background=se_stesso.STRISCIA_SFONDO,
+                                           foreground=se_stesso.STRISCIA_TESTO, font=(FONT_UI, 10, "bold"))
+        se_stesso.testo_chiave = tk.Label(interno, anchor="w", justify="left", background=se_stesso.STRISCIA_SFONDO,
+                                          foreground=se_stesso.STRISCIA_TESTO, font=(FONT_UI, 9))
+        per etichetta in (se_stesso.titolo_chiave, se_stesso.testo_chiave):
+            etichetta._tema_proprio = Vero
+            etichetta.pack(fill="x")
+        se_stesso.pulsante_chiave = tk.Button(s, text="Inserisci la chiave…", command=se_stesso._apri_impostazioni_chiave, relief="flat",
+                                              background="#3a2a00", foreground="#ffffff", activebackground="#5a4410", activeforeground="#ffffff",
+                                              padx=10, pady=3)
+        se_stesso.pulsante_chiave._tema_proprio = Vero
+        se_stesso.pulsante_chiave.pack(side="right", padx=8, pady=5)
+        se_stesso.striscia_chiave = s
+        se_stesso._larghezza_testo = 0
+        s.bind("<Configure>", se_stesso._adatta_striscia)
+
+    definisci _adatta_striscia(se_stesso, evento=Nessuno):
+        """Il testo va a capo alla larghezza della striscia (meno il pulsante)."""
+        larghezza = max(120, se_stesso.striscia_chiave.winfo_width() - se_stesso.pulsante_chiave.winfo_reqwidth() - 40)
+        se larghezza != se_stesso._larghezza_testo:
+            se_stesso._larghezza_testo = larghezza
+            se_stesso.titolo_chiave.configure(wraplength=larghezza)
+            se_stesso.testo_chiave.configure(wraplength=larghezza)
+
+    definisci _apri_impostazioni_chiave(se_stesso):
+        se_stesso.ambiente.impostazioni("Assistente AI")
+
+    definisci aggiorna_striscia(se_stesso):
+        """Mostra o nasconde la striscia della chiave mancante, col nome del fornitore di adesso."""
+        se se_stesso.cliente_pronto():
+            se_stesso.striscia_chiave.pack_forget()
+            ritorna Nessuno
+        fornitore = ai.fornitore_di(se_stesso.config_)
+        nome = ai.CLIENTI[fornitore].nome
+        se_stesso.titolo_chiave.configure(text=f"⚠ Manca la chiave API di {nome}")
+        testo_ = "Senza chiave l'assistente non può rispondere."
+        se fornitore != "claude":
+            testo_ += " Per scrivere codice il più capace è Claude."
+        se_stesso.testo_chiave.configure(text=testo_)
+        se non se_stesso.striscia_chiave.winfo_manager():
+            se_stesso.striscia_chiave.pack(fill="x", after=se_stesso.testata)
+        se_stesso.after_idle(se_stesso._adatta_striscia)
+
+    definisci _mostra_pulsante_claude(se_stesso):
+        """Il terminale di Claude Code serve solo col fornitore Claude."""
+        se ai.fornitore_di(se_stesso.config_) == "claude":
+            se non se_stesso.pulsante_claude.winfo_manager():
+                se_stesso.pulsante_claude.pack(side="right", padx=3, pady=3, after=se_stesso.pulsante_annulla)
+        altrimenti:
+            se_stesso.pulsante_claude.pack_forget()
+
+    definisci aggiorna_fornitore(se_stesso):
+        """Rilegge dalla configurazione fornitore e modello (casella, elenco, pulsante Claude Code, striscia)."""
+        se_stesso.var_fornitore.set(ai.CLIENTI[ai.fornitore_di(se_stesso.config_)].nome)
+        se_stesso.var_modello.set(se_stesso.config_.ottieni(ai.chiave_modello(se_stesso.config_)))
+        se_stesso.selettore.configure(values=ai.modelli_di(se_stesso.config_))
+        se_stesso._mostra_pulsante_claude()
+        se_stesso.aggiorna_striscia()
+
+    definisci _cambia_fornitore(se_stesso, evento=Nessuno):
+        scelto = se_stesso.var_fornitore.get()
+        per f, cliente in ai.CLIENTI.items():
+            se cliente.nome == scelto:
+                se f != ai.fornitore_di(se_stesso.config_):
+                    se_stesso.config_.imposta("ai.fornitore", f)          # avvisa anche la finestra (stato in basso, elenco dei modelli)
+                    se_stesso.config_.salva()
+                interrompi
+        se_stesso.aggiorna_fornitore()
 
     definisci _invio_semplice(se_stesso, evento):
         # Invio = invia, Maiusc+Invio = a capo
@@ -232,8 +321,7 @@ classe PannelloChat(tk.Frame):
         se_stesso._scrivi("Ciao! Sono l'assistente di PitStudio.\n", "ai", "grassetto")
         se_stesso._scrivi("Posso leggere e scrivere i file del progetto, eseguire i programmi, controllare la sintassi "
                           "e disegnare finestre nel progettista. Chiedimi quello che ti serve.\n", "ai")
-        se non se_stesso.cliente_pronto():
-            se_stesso._scrivi(f"\nPer iniziare inserisci la chiave API di {ai.crea_cliente(se_stesso.config_).nome} in Impostazioni → Assistente AI.\n", "info")
+        se_stesso.aggiorna_striscia()
 
     definisci cliente_pronto(se_stesso):
         cliente = ai.crea_cliente(se_stesso.config_)
