@@ -16,7 +16,7 @@ Gli «strati» sono quello che sta sotto, dal più in fondo al più vicino, con 
 ("colore", x, y, larghezza, altezza, "#rrggbb") oppure ("immagine", x, y, larghezza, altezza, "file.png").
 Questo file è stato creato da PitStudio (sfondo «trasparente») e si può usare anche con finestre scritte a mano.
 """
-VERSIONE_MODULO = 4
+VERSIONE_MODULO = 5
 importa os
 importa sys
 importa tkinter come tk
@@ -284,6 +284,57 @@ classe _Trasparente(tk.Canvas):
         passa
 
 
+MODI_IMMAGINE = ("adatta", "riempi", "stira", "originale", "mosaico")
+
+
+definisci prepara_immagine(percorso, larghezza, altezza, modo="adatta", rotazione=0, specchio="nessuno", opacita=100):
+    """L'immagine pronta da mostrare (Pillow, RGBA): girata, specchiata, adattata alla misura e con l'opacità scelta. Solleva un errore se il file non si apre.
+    modo: adatta (si rimpicciolisce in proporzione, mai ingrandita), riempi (riempie tutto lo spazio in proporzione, tagliando i bordi), stira (riempie tutto
+    deformandola), originale (misura vera, centrata e tagliata se esce), mosaico (si ripete). rotazione: gradi in senso orario. specchio: nessuno, orizzontale, verticale, entrambi."""
+    da PIL importa Image, ImageOps
+    larghezza, altezza = max(1, int(larghezza)), max(1, int(altezza))
+    immagine = Image.open(percorso).convert("RGBA")
+    se specchio in ("orizzontale", "entrambi"):
+        immagine = ImageOps.mirror(immagine)
+    se specchio in ("verticale", "entrambi"):
+        immagine = ImageOps.flip(immagine)
+    gradi = float(rotazione o 0) % 360
+    se gradi:
+        immagine = immagine.rotate(-gradi, expand=Vero, resample=Image.BICUBIC)
+    se modo == "stira":
+        immagine = immagine.resize((larghezza, altezza), Image.LANCZOS)
+    altrimenti_se modo == "riempi":
+        immagine = ImageOps.fit(immagine, (larghezza, altezza), method=Image.LANCZOS)
+    altrimenti_se modo in ("originale", "mosaico"):
+        tela = Image.new("RGBA", (larghezza, altezza), (0, 0, 0, 0))
+        se modo == "originale":
+            tela.paste(immagine, ((larghezza - immagine.width) // 2, (altezza - immagine.height) // 2))
+        altrimenti:
+            per y in intervallo_di(0, altezza, immagine.height):
+                per x in intervallo_di(0, larghezza, immagine.width):
+                    tela.paste(immagine, (x, y))
+        immagine = tela
+    altrimenti:
+        immagine.thumbnail((larghezza, altezza))
+    se opacita è non Nessuno e int(opacita) < 100:
+        fattore = max(0, int(opacita)) / 100
+        immagine.putalpha(immagine.getchannel("A").point(lambda valore: int(valore * fattore)))
+    ritorna immagine
+
+
+definisci mostra_immagine(etichetta, percorso, larghezza, altezza, modo="adatta", rotazione=0, specchio="nessuno", opacita=100):
+    """Mette l'immagine (con gli effetti scelti) dentro un'etichetta normale; se il file non si apre scrive «[immagine]»."""
+    prova:
+        da PIL importa ImageTk
+        foto = ImageTk.PhotoImage(prepara_immagine(percorso, larghezza, altezza, modo, rotazione, specchio, opacita))
+    eccetto Exception:
+        etichetta.configure(text="[immagine]")
+        ritorna Nessuno
+    etichetta._foto = foto
+    etichetta.configure(image=foto, text="")
+    ritorna foto
+
+
 classe EtichettaTrasparente(_Trasparente):
     """Come un'etichetta, ma lascia vedere quello che c'è sotto; i clic passano al componente sotto."""
     _CHIAVI = dict(_CHIAVI_BASE, giustifica="giustifica", justify="giustifica", ancora="ancora", anchor="ancora")
@@ -310,6 +361,72 @@ classe EtichettaTrasparente(_Trasparente):
         se v["carattere"]:
             opzioni["font"] = v["carattere"]
         se_stesso.create_text(x_testo, altezza / 2, **opzioni)
+
+
+classe ImmagineTrasparente(_Trasparente):
+    """Un'immagine (anche un PNG con parti trasparenti) che lascia vedere quello che c'è sotto. Il clic sulle parti trasparenti passa al componente sotto,
+    quello sulla parte colorata fa scattare il «comando» (se c'è)."""
+    _CHIAVI = dict(_CHIAVI_BASE)
+
+    definisci __inizializza__(se_stesso, genitore, **opzioni):
+        file_ = opzioni.pop("file", "")
+        modo_ = opzioni.pop("modo", "adatta")
+        rotazione_ = opzioni.pop("rotazione", 0)
+        specchio_ = opzioni.pop("specchio", "nessuno")
+        opacita_ = opzioni.pop("opacita", 100)
+        comando_ = opzioni.pop("comando", Nessuno)
+        _Trasparente.__inizializza__(se_stesso, genitore, **opzioni)
+        se_stesso._v = {"testo": "", "colore": "black", "carattere": Nessuno, "stato": "normal"}
+        se_stesso._effetti = (file_, modo_, rotazione_, specchio_, opacita_)
+        se_stesso._comando = comando_
+        se_stesso._pronta = Nessuno          # (immagine Pillow, foto, x, y) di quella disegnata
+        se non se_stesso.anteprima:
+            se_stesso.bind("<ButtonPress-1>", lambda evento: se_stesso._clic("<ButtonPress-1>", evento))
+            se_stesso.bind("<ButtonRelease-1>", lambda evento: se_stesso._clic("<ButtonRelease-1>", evento))
+            se_stesso.bind("<Double-Button-1>", lambda evento: se_stesso._clic("<Double-Button-1>", evento))
+            se_stesso.bind("<ButtonPress-3>", lambda evento: se_stesso._clic("<ButtonPress-3>", evento))
+
+    definisci imposta_immagine(se_stesso, file=Nessuno, modo=Nessuno, rotazione=Nessuno, specchio=Nessuno, opacita=Nessuno):
+        """Cambia l'immagine o gli effetti (quelli non indicati restano come sono) e ridisegna."""
+        attuali = list(se_stesso._effetti)
+        per posto, nuovo in enumera((file, modo, rotazione, specchio, opacita)):
+            se nuovo è non Nessuno:
+                attuali[posto] = nuovo
+        se_stesso._effetti = tuple(attuali)
+        se_stesso._disegna()
+
+    definisci _opaco(se_stesso, x, y):
+        """Vero se nel punto (x, y) dell'immagine c'è qualcosa di visibile."""
+        se se_stesso._pronta è Nessuno:
+            ritorna Falso
+        immagine, foto, x0, y0 = se_stesso._pronta
+        se non (0 <= x - x0 < immagine.width e 0 <= y - y0 < immagine.height):
+            ritorna Falso
+        ritorna immagine.getpixel((x - x0, y - y0))[3] > 8
+
+    definisci _clic(se_stesso, sequenza, evento):
+        se se_stesso._opaco(evento.x, evento.y):
+            se sequenza == "<ButtonRelease-1>" e se_stesso._comando:
+                se_stesso._comando()
+        altrimenti:
+            se_stesso._inoltra(sequenza, evento)
+
+    definisci _disegna_contenuto(se_stesso, larghezza, altezza):
+        file_, modo_, rotazione_, specchio_, opacita_ = se_stesso._effetti
+        se_stesso._pronta = Nessuno
+        se non file_ o larghezza < 2 o altezza < 2:
+            ritorna
+        percorso = file_ se os.path.isabs(file_) o non se_stesso._cartella altrimenti os.path.join(se_stesso._cartella, file_)
+        prova:
+            da PIL importa ImageTk
+            immagine = prepara_immagine(percorso, larghezza, altezza, modo_, rotazione_, specchio_, opacita_)
+            foto = ImageTk.PhotoImage(immagine)
+        eccetto Exception:
+            se_stesso.create_text(larghezza / 2, altezza / 2, text="[immagine]")
+            ritorna
+        x0, y0 = (larghezza - immagine.width) // 2, (altezza - immagine.height) // 2
+        se_stesso._pronta = (immagine, foto, x0, y0)
+        se_stesso.create_image(x0, y0, image=foto, anchor="nw")
 
 
 classe _Scelta(_Trasparente):

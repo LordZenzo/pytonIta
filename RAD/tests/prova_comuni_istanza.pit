@@ -1,0 +1,145 @@
+"""Proprietà di ogni componente: suggerimento (fumetto), visibile, bloccato nel progettista, eventi del mouse (entra, esce, tasto destro, doppio clic)."""
+importa sys, os, tempfile, importlib, time
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da rad.config importa Configurazione
+da rad.tema importa colori, configura_stile
+da rad importa form_modello, progettista
+da rad.form_modello importa Form, proprieta_di
+
+esiti = []
+
+
+definisci controlla(nome, condizione, dettaglio=""):
+    esiti.append((nome, bool(condizione)))
+    stampa(("ok     " se condizione altrimenti "ERRORE ") + nome, "" se condizione altrimenti dettaglio)
+
+
+# ---- 1. il modello
+per tipo_ in ("Pulsante", "Etichetta", "CampoTesto", "Riquadro", "Immagine", "Albero", "Grafico"):
+    p = proprieta_di(tipo_)
+    controlla(f"{tipo_}: ha suggerimento, visibile, bloccato e gli eventi del mouse", all(k in p per k in ("suggerimento", "visibile", "bloccato", "al_entra", "al_esce", "al_clic_destro", "al_doppio_clic")), list(p))
+controlla("il Timer (senza aspetto) non li ha", "suggerimento" non in proprieta_di("Timer"))
+vecchio = form_modello.Componente.da_dizionario({"tipo": "Pulsante", "nome": "p", "valori": {"testo": "Ciao"}})
+controlla("un form vecchio (senza le nuove chiavi) prende i predefiniti", vecchio.valori["visibile"] è Vero e vecchio.valori["bloccato"] è Falso e vecchio.valori["suggerimento"] == "")
+
+cartella = tempfile.mkdtemp()
+f = Form("Mouse", "Mouse")
+f.larghezza, f.altezza = 420, 300
+f.aggiungi("Pulsante", 20, 20, nome="bottone", testo="Salva", larghezza=120, altezza=30, suggerimento="Salva il file", al_doppio_clic="doppio", al_entra="entrato", al_clic_destro="destro")
+f.aggiungi("Pulsante", 20, 70, nome="nascosto", testo="Non si vede", visibile=Falso)
+f.aggiungi("Etichetta", 20, 120, nome="semplice", testo="Normale")
+ui = form_modello.genera_ui_completa(f)
+controlla("codice: importa comuni e dà il suggerimento", "importa comuni" in ui e "comuni.suggerisci(se_stesso.bottone, 'Salva il file')" in ui)
+controlla("codice: gli eventi del mouse sono associati", "se_stesso.bottone.associa('<Double-Button-1>', se_stesso.doppio, '+')" in ui e "'<Enter>', se_stesso.entrato" in ui e "'<Button-3>', se_stesso.destro" in ui)
+controlla("codice: il nascosto viene tolto", "se_stesso.nascosto.place_forget()" in ui e "se_stesso.nascosto._nascosto = Vero" in ui)
+controlla("codice: il componente normale non ha niente di tutto questo", "semplice.associa" non in ui e "comuni.suggerisci(se_stesso.semplice" non in ui)
+logica = form_modello.genera_logica(f)
+controlla("logica: i gestori degli eventi del mouse ci sono", all(f"definisci {n}(" in logica per n in ("doppio", "entrato", "destro")))
+senza = Form("Senza", "Senza")
+senza.aggiungi("Pulsante", 10, 10, nome="a")
+controlla("senza suggerimento non serve comuni.pit", non form_modello.usa_comuni(senza) e "importa comuni" non in form_modello.genera_ui_completa(senza))
+compile(ui, "x", "exec", 0x10000)
+form_modello.salva_form(f, cartella)
+controlla("il progetto riceve comuni.pit", "comuni.pit" in os.listdir(cartella), sorted(os.listdir(cartella)))
+
+# ---- 2. il programma vero
+sys.path.insert(0, cartella)
+modulo = importlib.import_module("mouse")
+chiamate = []
+modulo.Mouse.doppio = lambda se_stesso, evento=Nessuno: chiamate.append("doppio")
+modulo.Mouse.entrato = lambda se_stesso, evento=Nessuno: chiamate.append("entrato")
+modulo.Mouse.destro = lambda se_stesso, evento=Nessuno: chiamate.append("destro")
+radice = tk.Tk()
+radice.geometry("+10+10")
+app = modulo.Mouse(radice)
+radice.update()
+# i gestori sono legati al momento della creazione: si legge quello della classe, quindi si prova con l'evento vero sulla classe già legata
+per _ in intervallo_di(2):
+    app.bottone.event_generate("<ButtonPress-1>", x=5, y=5)
+    app.bottone.event_generate("<ButtonRelease-1>", x=5, y=5)
+app.bottone.event_generate("<Button-3>", x=5, y=5)
+radice.update()
+controlla("in esecuzione: doppio clic e tasto destro chiamano i gestori", "doppio" in chiamate e "destro" in chiamate, chiamate)
+controlla("in esecuzione: il componente nascosto non è posizionato", app.nascosto.winfo_manager() == "" e app.bottone.winfo_manager() == "place", (app.nascosto.winfo_manager(), app.bottone.winfo_manager()))
+app.bottone.event_generate("<Enter>")
+radice.update()
+controlla("in esecuzione: entrare col mouse chiama il gestore", "entrato" in chiamate, chiamate)
+t0 = time.time()
+fumetto = Nessuno
+mentre time.time() - t0 < 1.5 e fumetto è Nessuno:
+    radice.update()
+    time.sleep(0.02)
+    fumetto = [w per w in app.bottone.winfo_children() se isinstance(w, tk.Toplevel)]
+    fumetto = fumetto[0] se fumetto altrimenti Nessuno
+controlla("in esecuzione: il fumetto compare con il testo", fumetto è non Nessuno e fumetto.winfo_children()[0].cget("text") == "Salva il file")
+app.bottone.event_generate("<Leave>")
+radice.update()
+controlla("in esecuzione: esce il mouse, sparisce il fumetto", non [w per w in app.bottone.winfo_children() se isinstance(w, tk.Toplevel)])
+# la griglia non rimette al suo posto un componente nascosto
+g = Form("Reticolo", "Reticolo")
+g.layout = "griglia"
+g.aggiungi("Pulsante", 10, 10, nome="uno", testo="Uno")
+g.aggiungi("Pulsante", 10, 50, nome="due", testo="Due", visibile=Falso)
+ui_g = form_modello.genera_ui_completa(g)
+form_modello.salva_form(g, cartella)
+radice.destroy()
+controlla("griglia: il codice ha il nascosto", "se_stesso.due._nascosto = Vero" in ui_g)
+radice_g = tk.Tk()
+app_g = importlib.import_module("reticolo").Reticolo(radice_g)
+radice_g.update()
+radice_g.geometry("500x400")
+radice_g.update()
+controlla("griglia: il nascosto non ricompare nemmeno dopo aver cambiato la misura", app_g.due.winfo_manager() == "" e app_g.uno.winfo_manager() == "place", (app_g.due.winfo_manager(), app_g.uno.winfo_manager()))
+radice_g.destroy()
+
+# ---- 3. il progettista: bloccato
+cfg = Configurazione(os.path.join(tempfile.mkdtemp(), "c.json"))
+col = colori(cfg)
+r2 = tk.Tk()
+r2.geometry("1300x760+10+10")
+configura_stile(r2, col)
+p = progettista.Progettista(r2, os.path.join(cartella, "mouse.form.json"), form_modello.carica_form(os.path.join(cartella, "mouse.form.json")), col, cfg,
+                            type("Az", (), {"__getattr__": lambda s, n: (lambda *a, **k: cartella)})())
+p.pack(fill="both", expand=Vero)
+p.griglia_attiva.set(Falso)
+r2.update()
+b = p.form.trova("bottone")
+p.imposta_proprieta("bottone", "bloccato", Vero)
+r2.update()
+x0, y0 = b.x, b.y
+p.seleziona(["bottone"])
+p.sposta_selezione(30, 30)
+controlla("progettista: bloccato non si sposta con le frecce", (b.x, b.y) == (x0, y0), (b.x, b.y))
+
+
+classe Ev:
+    definisci __inizializza__(se_stesso, x, y):
+        se_stesso.x_root, se_stesso.y_root, se_stesso.state, se_stesso.x, se_stesso.y = x, y, 0, 5, 5
+        se_stesso.widget = Nessuno
+
+
+p._premi(Ev(100, 100), "bottone")
+p._trascina(Ev(160, 150), "bottone")
+p._rilascia(Ev(160, 150), "bottone")
+controlla("progettista: bloccato non si sposta con il mouse", (b.x, b.y) == (x0, y0), (b.x, b.y))
+w0 = b.larghezza
+p._inizia_ridimensiona(Ev(100, 100), "e", "bottone")
+p._ridimensiona(Ev(150, 100))
+controlla("progettista: bloccato non si ridimensiona", b.larghezza == w0)
+altro = p.form.trova("semplice")
+p.seleziona(["semplice"])
+yy = altro.y
+p.sposta_selezione(0, 10)
+controlla("progettista: un componente non bloccato si sposta", altro.y == yy + 10)
+p.imposta_proprieta("bottone", "bloccato", Falso)
+p.seleziona(["bottone"])
+p.sposta_selezione(7, 0)
+controlla("progettista: sbloccato si sposta di nuovo", b.x == x0 + 7)
+r2.destroy()
+
+errori = [n per n, ok in esiti se non ok]
+stampa(f"\n{lunghezza_di(esiti) - lunghezza_di(errori)}/{lunghezza_di(esiti)} controlli riusciti")
+se errori:
+    stampa("ERRORI:", errori)
+    sys.exit(1)

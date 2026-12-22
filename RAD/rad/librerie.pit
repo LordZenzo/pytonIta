@@ -9,7 +9,7 @@ importa tkinter come tk
 da tkinter importa ttk
 
 da rad importa parole
-da rad.stile importa posizione_fumetto, suggerisci
+da rad.stile importa posizione_fumetto, sorveglia_fumetto, suggerisci
 da rad importa librerie_online come online
 da rad importa esecuzione
 da rad.piattaforma importa FONT_UI, semi
@@ -589,6 +589,7 @@ classe PannelloLibrerie(tk.Frame):
         px, py = posizione_fumetto(se_stesso, w.winfo_reqwidth(), w.winfo_reqheight())
         w.geometry(f"+{px}+{py}")
         se_stesso._suggerimento = w
+        sorveglia_fumetto(w, se_stesso.albero, se_stesso._nascondi_suggerimento)
 
     definisci _nascondi_suggerimento(se_stesso):
         se se_stesso._lavoro_sug:

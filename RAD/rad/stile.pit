@@ -148,6 +148,59 @@ definisci posizione_fumetto(widget, larghezza, altezza):
     ritorna max(sinistra, x), max(alto, y)
 
 
+definisci _ha_fuoco(widget):
+    prova:
+        ritorna widget.focus_displayof() è non Nessuno
+    eccetto (tk.TclError, KeyError):
+        ritorna Vero
+
+
+definisci _sopra(widget, finestra):
+    """True se il puntatore sta davvero sul widget (o su una sua parte), non coperto da altre finestre."""
+    prova:
+        sotto = widget.winfo_containing(*widget.winfo_pointerxy())
+    eccetto (tk.TclError, KeyError):
+        ritorna Falso
+    se sotto è Nessuno:
+        ritorna Falso
+    nome, base = str(sotto), str(widget)
+    ritorna (nome == base o nome.startswith(base.rstrip(".") + ".")) e non nome.startswith(str(finestra))
+
+
+definisci sorveglia_fumetto(finestra, widget, chiudi, intervallo=120):
+    """Un fumetto non deve restare appeso: il solo «il mouse è uscito» non arriva se la finestra si sposta, si rimpicciolisce o perde il fuoco, o se
+    un'altra finestra ci passa sopra. Si controlla a intervalli e in quei casi si chiama `chiudi`."""
+    definisci posizione():
+        cima = widget.winfo_toplevel()
+        ritorna (widget.winfo_rootx(), widget.winfo_rooty(), cima.winfo_rootx(), cima.winfo_rooty(), cima.winfo_width(), cima.winfo_height())
+
+    prova:
+        partenza, fuoco, sopra = posizione(), _ha_fuoco(widget), _sopra(widget, finestra)
+    eccetto tk.TclError:
+        ritorna
+    attesa = []
+
+    definisci controlla():
+        prova:
+            via = (non widget.winfo_viewable() o posizione() != partenza o (fuoco e non _ha_fuoco(widget)) o (sopra e non _sopra(widget, finestra)))
+        eccetto tk.TclError:
+            via = Vero
+        se via:
+            chiudi()
+        altrimenti:
+            attesa[:] = [finestra.after(intervallo, controlla)]
+
+    definisci alla_fine(evento):
+        se evento.widget è finestra e attesa:
+            prova:
+                finestra.after_cancel(attesa.pop())
+            eccetto tk.TclError:
+                passa
+
+    finestra.bind("<Destroy>", alla_fine, add="+")
+    attesa.append(finestra.after(intervallo, controlla))
+
+
 classe Suggerimento:
     """Piccolo fumetto che compare quando si resta fermi su un widget."""
 
@@ -210,6 +263,7 @@ classe Suggerimento:
     definisci _mostra(se_stesso):
         se non se_stesso.testo:
             ritorna
+        se_stesso._nascondi()          # mai due fumetti dello stesso widget: il primo resterebbe appeso
         c = se_stesso.colori o {"pulsante": "#2b303b", "primo_piano": "#f2f4f8"}
         f = tk.Toplevel(se_stesso.widget)
         f.wm_overrideredirect(Vero)
@@ -226,6 +280,7 @@ classe Suggerimento:
         x, y = posizione_fumetto(se_stesso.widget, f.winfo_reqwidth(), f.winfo_reqheight())
         f.wm_geometry(f"+{x}+{y}")
         se_stesso._finestra = f
+        sorveglia_fumetto(f, se_stesso.widget, se_stesso._nascondi)
 
     definisci _nascondi(se_stesso, evento=Nessuno):
         se se_stesso._lavoro:
@@ -256,6 +311,7 @@ definisci crea_fumetto(widget, testo_, colori=Nessuno):
     f.update_idletasks()
     x, y = posizione_fumetto(widget, f.winfo_reqwidth(), f.winfo_reqheight())
     f.wm_geometry(f"+{x}+{y}")
+    sorveglia_fumetto(f, widget, f.destroy)
     ritorna f
 
 

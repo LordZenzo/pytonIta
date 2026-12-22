@@ -1,0 +1,68 @@
+"""Il fumetto non resta aperto: si chiude quando la finestra si sposta, il componente sparisce, o il mouse non è più sul componente (anche senza <Leave>)."""
+importa sys, os, time
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modelli_codice"))
+importa tkinter come tk
+da rad importa stile
+importa comuni
+
+esiti = []
+
+
+definisci controlla(nome, condizione, dettaglio=""):
+    esiti.append((nome, bool(condizione)))
+    stampa(("ok     " se condizione altrimenti "ERRORE ") + nome, "" se condizione altrimenti dettaglio)
+
+
+radice = tk.Tk()
+radice.geometry("400x200+100+100")
+radice.attributes("-topmost", Vero)
+pulsante = tk.Button(radice, text="Prova")
+pulsante.place(x=20, y=20, width=120, height=30)
+radice.focus_force()
+
+
+definisci aspetta(secondi):
+    t0 = time.time()
+    mentre time.time() - t0 < secondi:
+        radice.update()
+        time.sleep(0.02)
+
+
+definisci fumetti(w):
+    ritorna [f per f in w.winfo_children() se isinstance(f, tk.Toplevel)]
+
+
+aspetta(0.3)
+per nome, sug in (("PitStudio", stile.Suggerimento(pulsante, "Testo di prova", Nessuno, ritardo=10)), ("programma", comuni.Suggerimento(pulsante, "Testo di prova", ritardo=10))):
+    mostra = sug._mostra
+    apri = lambda: (mostra(), radice.update())
+    apri()
+    aspetta(0.4)
+    controlla(f"{nome}: fermo, il fumetto resta", sug._finestra è non Nessuno)
+    radice.geometry(f"400x200+{radice.winfo_x() + 60}+{radice.winfo_y() + 40}")
+    aspetta(0.5)
+    controlla(f"{nome}: la finestra si sposta, il fumetto si chiude", sug._finestra è Nessuno e non fumetti(pulsante), (sug._finestra, sug._attesa se hasattr(sug, "_attesa") altrimenti 0, fumetti(pulsante), radice.winfo_x(), radice.winfo_y()))
+    apri()
+    pulsante.place_forget()
+    aspetta(0.5)
+    controlla(f"{nome}: il componente sparisce, il fumetto si chiude", sug._finestra è Nessuno)
+    pulsante.place(x=20, y=20, width=120, height=30)
+    aspetta(0.2)
+    # il mouse vero sul pulsante, poi se ne va senza che arrivi <Leave> (event_generate con warp muove il puntatore)
+    pulsante.event_generate("<Motion>", warp=Vero, x=60, y=15)
+    aspetta(0.3)
+    apri()
+    se stile._sopra(pulsante, sug._finestra):
+        radice.event_generate("<Motion>", warp=Vero, x=300, y=150)
+        aspetta(0.5)
+        controlla(f"{nome}: il mouse non è più sul pulsante, il fumetto si chiude", sug._finestra è Nessuno)
+    altrimenti:
+        stampa("(il puntatore non si è potuto portare sul pulsante: controllo saltato)")
+    sug._nascondi() se hasattr(sug, "_nascondi") altrimenti sug._esce()
+
+radice.destroy()
+errori = [n per n, ok in esiti se non ok]
+stampa(f"\n{lunghezza_di(esiti) - lunghezza_di(errori)}/{lunghezza_di(esiti)} controlli riusciti")
+se errori:
+    sys.exit(1)

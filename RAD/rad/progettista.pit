@@ -152,6 +152,11 @@ definisci crea_widget_di_progetto(c, genitore, cartella, form=Nessuno, nascondi=
         altrimenti_se t == "Riquadro":
             rilievo = {"piatto": "flat", "rialzato": "raised", "incavato": "sunken", "solido": "solid"}[v["rilievo"]]
             w = tk.Frame(genitore, relief=rilievo, borderwidth=v["bordo"], **({"background": v["sfondo"]} se v.get("sfondo") altrimenti {}))
+        altrimenti_se t == "Immagine" e form_modello.e_trasparente(c):
+            base_, strati_ = form_modello.strati_sotto(form, c)
+            w = trasparenza.ImmagineTrasparente(genitore, file=(v.get("file") o "").strip(), modo=v.get("modo") o "adatta", rotazione=v.get("rotazione") o 0,
+                                                specchio=v.get("specchio") o "nessuno", opacita=100 se v.get("opacita") è Nessuno altrimenti v["opacita"],
+                                                base=base_, strati=strati_, cartella=cartella, anteprima=Vero, nascondi=nascondi)
         altrimenti_se t == "Immagine":
             w = tk.Label(genitore, text="🖼", relief="groove")
             percorso = v.get("file") o ""
@@ -159,10 +164,9 @@ definisci crea_widget_di_progetto(c, genitore, cartella, form=Nessuno, nascondi=
                 p = percorso se os.path.isabs(percorso) altrimenti os.path.join(cartella o "", percorso)
                 se os.path.exists(p):
                     prova:
-                        da PIL importa Image, ImageTk
-                        img = Image.open(p)
-                        img.thumbnail((c.larghezza, c.altezza))
-                        foto = ImageTk.PhotoImage(img)
+                        da PIL importa ImageTk
+                        foto = ImageTk.PhotoImage(trasparenza.prepara_immagine(p, c.larghezza, c.altezza, v.get("modo") o "adatta", v.get("rotazione") o 0,
+                                                                                 v.get("specchio") o "nessuno", 100 se v.get("opacita") è Nessuno altrimenti v["opacita"]))
                         w.configure(image=foto, text="", relief="flat")
                         w._foto = foto
                     eccetto Eccezione:
@@ -1584,8 +1588,9 @@ classe Progettista(tk.Frame):
             w.tk.call("raise", w._w)
             se lunghezza_di(se_stesso.selezione_) == 1:
                 per chiave, (cursore, ax, ay) in MANIGLIE.items():
-                    m = tk.Frame(se_stesso._padre_widget(c), background=se_stesso.colori["accento"], width=8, height=8,
-                                 cursor=cursore, borderwidth=1, relief="solid")
+                    fermo = se_stesso._e_bloccato(nome)          # bloccato: maniglie grigie che non fanno niente
+                    m = tk.Frame(se_stesso._padre_widget(c), background="#8a8a8a" se fermo altrimenti se_stesso.colori["accento"], width=8, height=8,
+                                 cursor="" se fermo altrimenti cursore, borderwidth=1, relief="solid")
                     m.place(x=x_ + int(l_ * ax) - 4, y=y_ + int(a_ * ay) - 4)
                     m.bind("<ButtonPress-1>", lambda evento, k=chiave, n=nome: se_stesso._inizia_ridimensiona(evento, k, n))
                     m.bind("<B1-Motion>", se_stesso._ridimensiona)
@@ -1718,14 +1723,19 @@ classe Progettista(tk.Frame):
             se_stesso.seleziona([nome])
         se_stesso._trascinamento = {
             "x": evento.x_root, "y": evento.y_root,
-            "inizio": {n: (se_stesso.form.trova(n).x, se_stesso.form.trova(n).y) per n in se_stesso.selezione_},
-            "schermo": {n: (se_stesso.widget[n].winfo_rootx(), se_stesso.widget[n].winfo_rooty()) per n in se_stesso.selezione_ se n in se_stesso.widget},
+            "inizio": {n: (se_stesso.form.trova(n).x, se_stesso.form.trova(n).y) per n in se_stesso.selezione_ se non se_stesso._e_bloccato(n)},
+            "schermo": {n: (se_stesso.widget[n].winfo_rootx(), se_stesso.widget[n].winfo_rooty()) per n in se_stesso.selezione_ se n in se_stesso.widget e non se_stesso._e_bloccato(n)},
             "mosso": Falso}
         ritorna "break"
 
+    definisci _e_bloccato(se_stesso, nome):
+        """True se il componente è «bloccato»: nel progettista non si sposta né si ridimensiona (si può ancora selezionare, modificare ed eliminare)."""
+        c = se_stesso.form.trova(nome)
+        ritorna c è non Nessuno e bool(c.valori.get("bloccato"))
+
     definisci _trascina(se_stesso, evento, nome):
         d = se_stesso._trascinamento
-        se non d:
+        se non d o non d["inizio"]:
             ritorna "break"
         dx, dy = evento.x_root - d["x"], evento.y_root - d["y"]
         se abs(dx) + abs(dy) < 3 e non d["mosso"]:
@@ -1944,6 +1954,9 @@ classe Progettista(tk.Frame):
         ritorna "break"
 
     definisci _inizia_ridimensiona(se_stesso, evento, maniglia, nome):
+        se se_stesso._e_bloccato(nome):
+            se_stesso._ridim = Nessuno
+            ritorna "break"
         c = se_stesso.form.trova(nome)
         se_stesso._ridim = {"m": maniglia, "nome": nome, "x": evento.x_root, "y": evento.y_root,
                             "geom": se_stesso._geom(c)}
@@ -2000,6 +2013,8 @@ classe Progettista(tk.Frame):
 
     definisci sposta_selezione(se_stesso, dx, dy):
         per n in se_stesso.selezione_:
+            se se_stesso._e_bloccato(n):
+                continua
             c = se_stesso.form.trova(n)
             se n in getattr(se_stesso, "_rett", {}):
                 k = form_modello.cella_di(c)
@@ -2182,7 +2197,7 @@ classe Progettista(tk.Frame):
         se_stesso._registra()
 
     definisci allinea(se_stesso, modo):
-        comp = [se_stesso.form.trova(n) per n in se_stesso.selezione_]
+        comp = [se_stesso.form.trova(n) per n in se_stesso.selezione_ se non se_stesso._e_bloccato(n)]
         se lunghezza_di(comp) < 1:
             ritorna
         se modo in ("centro_x", "centro_y") e lunghezza_di(comp) == 1:

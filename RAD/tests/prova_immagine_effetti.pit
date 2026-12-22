@@ -1,0 +1,130 @@
+"""Immagine: modi (adatta, riempi, stira, originale, mosaico), rotazione, specchio, opacità, evento clic, e PNG con parti trasparenti sopra altri componenti."""
+importa sys, os, tempfile, importlib, time
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+importa tkinter come tk
+da PIL importa Image, ImageDraw
+da rad.config importa Configurazione
+da rad.tema importa colori, configura_stile
+da rad importa form_modello, progettista
+da rad.form_modello importa Form
+importa trasparenza
+
+esiti = []
+
+
+definisci controlla(nome, condizione, dettaglio=""):
+    esiti.append((nome, bool(condizione)))
+    stampa(("ok     " se condizione altrimenti "ERRORE ") + nome, "" se condizione altrimenti dettaglio)
+
+
+cartella = tempfile.mkdtemp()
+# 100x50: metà sinistra rossa, metà destra blu
+img = Image.new("RGBA", (100, 50), (255, 0, 0, 255))
+ImageDraw.Draw(img).rectangle((50, 0, 99, 49), fill=(0, 0, 255, 255))
+img.save(os.path.join(cartella, "due.png"))
+# palla rossa con angoli trasparenti
+palla = Image.new("RGBA", (120, 120), (0, 0, 0, 0))
+ImageDraw.Draw(palla).ellipse((5, 5, 115, 115), fill=(220, 30, 30, 255))
+palla.save(os.path.join(cartella, "palla.png"))
+percorso = os.path.join(cartella, "due.png")
+
+# ---- 1. l'elaborazione
+prepara = trasparenza.prepara_immagine
+controlla("adatta: in proporzione e mai ingrandita", prepara(percorso, 200, 200).size == (100, 50) e prepara(percorso, 50, 50).size == (50, 25), (prepara(percorso, 200, 200).size, prepara(percorso, 50, 50).size))
+controlla("stira: occupa tutto lo spazio", prepara(percorso, 200, 120, "stira").size == (200, 120))
+controlla("riempi: occupa tutto lo spazio e taglia i bordi", prepara(percorso, 40, 40, "riempi").size == (40, 40))
+controlla("originale: misura vera centrata, tagliata se esce", prepara(percorso, 60, 60, "originale").size == (60, 60) e prepara(percorso, 60, 60, "originale").getpixel((30, 30))[:3] in ((255, 0, 0), (0, 0, 255)))
+controlla("mosaico: si ripete", prepara(percorso, 250, 50, "mosaico").getpixel((170, 10))[:3] == (0, 0, 255), prepara(percorso, 250, 50, "mosaico").getpixel((170, 10)))
+controlla("rotazione 90°: larghezza e altezza si scambiano", prepara(percorso, 200, 200, "adatta", 90).size == (50, 100))
+controlla("specchio orizzontale: rosso e blu cambiano posto", prepara(percorso, 100, 50, "adatta", 0, "orizzontale").getpixel((10, 10))[:3] == (0, 0, 255))
+controlla("specchio verticale: i colori restano", prepara(percorso, 100, 50, "adatta", 0, "verticale").getpixel((10, 10))[:3] == (255, 0, 0))
+controlla("opacità 50%: alfa a metà", abs(prepara(percorso, 100, 50, "adatta", 0, "nessuno", 50).getpixel((10, 10))[3] - 127) <= 1, prepara(percorso, 100, 50, "adatta", 0, "nessuno", 50).getpixel((10, 10)))
+controlla("opacità 0%: invisibile", prepara(percorso, 100, 50, "adatta", 0, "nessuno", 0).getpixel((10, 10))[3] == 0)
+
+# ---- 2. il modello: proprietà, codice, gestore
+f = Form("Foto", "Foto")
+f.larghezza, f.altezza = 420, 300
+f.sfondo = "#ffeecc"
+f.aggiungi("Pulsante", 100, 100, nome="bottone", testo="Premi", larghezza=140, altezza=50, al_clic="premuto")
+f.aggiungi("Immagine", 90, 90, nome="palla", file="palla.png", larghezza=120, altezza=120, sfondo="trasparente", al_clic="palla_premuta")
+f.aggiungi("Immagine", 250, 10, nome="semplice", file="due.png", larghezza=100, altezza=50)
+f.aggiungi("Immagine", 250, 80, nome="girata", file="due.png", larghezza=100, altezza=100, modo="stira", rotazione=90, specchio="orizzontale", opacita=60, al_clic="girata_premuta")
+props = form_modello.proprieta_di("Immagine")
+controlla("proprietà dell'Immagine", all(k in props per k in ("file", "modo", "rotazione", "specchio", "opacita", "al_clic", "sfondo")), list(props))
+ui = form_modello.genera_ui_completa(f)
+controlla("codice: la palla è un'ImmagineTrasparente con il comando", "trasparenza.ImmagineTrasparente(radice" in ui e "comando=se_stesso.palla_premuta" in ui)
+controlla("codice: l'immagine con effetti passa gli effetti", "palla" in ui e "'stira', 90, 'orizzontale', 60" in ui)
+controlla("codice: l'immagine semplice resta come prima (senza effetti)", 'carica_immagine(se_stesso.semplice, \'due.png\', 100, 50)' in ui.replace('"', "'"), [r per r in ui.splitlines() se "semplice" in r])
+controlla("codice: il clic sull'immagine normale è un'associazione", "se_stesso.girata.associa('<Button-1>', se_stesso.girata_premuta)" in ui)
+controlla("codice: si importa trasparenza", "importa trasparenza" in ui)
+logica = form_modello.genera_logica(f)
+controlla("logica: i gestori dei clic ci sono", "definisci palla_premuta" in logica e "definisci girata_premuta" in logica)
+compile(ui, "x", "exec", 0x10000)
+solo = Form("Solo", "Solo")
+solo.aggiungi("Immagine", 10, 10, nome="a", file="due.png")
+controlla("senza effetti non serve trasparenza.pit", non form_modello.usa_trasparenza(solo))
+
+# ---- 3. il programma vero
+form_modello.salva_form(f, cartella)
+sys.path.insert(0, cartella)
+modulo = importlib.import_module("foto")
+radice = tk.Tk()
+radice.geometry("+10+10")
+radice.attributes("-topmost", Vero)
+app = modulo.Foto(radice)
+radice.update()
+clic = []
+app.premuto = lambda evento=Nessuno: clic.append("bottone")
+app.palla_premuta = lambda evento=Nessuno: clic.append("palla")
+app.palla._comando = app.palla_premuta
+t0 = time.time()
+mentre time.time() - t0 < 2.0 e app.palla._istantanea è Nessuno:
+    radice.update()
+    time.sleep(0.02)
+controlla("in esecuzione: la palla è un'immagine con trasparenza", app.palla._pronta è non Nessuno e app.palla._pronta[0].getpixel((1, 1))[3] == 0)
+controlla("in esecuzione: l'immagine con effetti ha la misura giusta e la proprietà _foto", app.girata.cget("image") != "" e app.girata._foto.width() == 100, app.girata.cget("image"))
+se app.palla._istantanea è non Nessuno:
+    # l'angolo (1, 1) della palla sta sul fondo della finestra, il (12, 12) sul pulsante: la fotografia li mostra diversi
+    fondo_, sul_pulsante = app.palla._ritaglio.getpixel((1, 1)), app.palla._ritaglio.getpixel((12, 12))
+    controlla("in esecuzione: sotto la parte trasparente della palla si vede il pulsante", fondo_ == (255, 238, 204) e sul_pulsante != fondo_, (fondo_, sul_pulsante))
+altrimenti:
+    stampa("(niente fotografia su questo sistema: controllo saltato)")
+# clic: sulla parte trasparente passa al pulsante, sulla palla scatta il comando della palla
+radice.update()
+def_premi = lambda x, y: (app.palla.event_generate("<ButtonPress-1>", x=x, y=y), app.palla.event_generate("<ButtonRelease-1>", x=x, y=y), radice.update())
+def_premi(60, 60)
+controlla("clic sulla parte colorata: scatta il comando della palla", clic == ["palla"], clic)
+radice.destroy()
+
+# ---- 4. il progettista
+cfg = Configurazione(os.path.join(tempfile.mkdtemp(), "c.json"))
+col = colori(cfg)
+r2 = tk.Tk()
+r2.geometry("1300x760+10+10")
+configura_stile(r2, col)
+p = progettista.Progettista(r2, os.path.join(cartella, "foto.form.json"), form_modello.carica_form(os.path.join(cartella, "foto.form.json")), col, cfg,
+                            type("Az", (), {"__getattr__": lambda s, n: (lambda *a, **k: cartella)})())
+p.pack(fill="both", expand=Vero)
+r2.update()
+controlla("progettista: la palla trasparente è un'ImmagineTrasparente", isinstance(p.widget["palla"], trasparenza.ImmagineTrasparente))
+controlla("progettista: l'immagine girata mostra una foto di 100x100 (stira)", p.widget["girata"]._foto.width() == 100 e p.widget["girata"]._foto.height() == 100)
+p.seleziona(["semplice"])
+r2.update()
+p.imposta_proprieta("semplice", "modo", "stira")
+p.imposta_proprieta("semplice", "rotazione", 90)
+r2.update()
+controlla("progettista: cambiando modo e rotazione l'anteprima si aggiorna", p.widget["semplice"]._foto.width() == 100 e p.widget["semplice"]._foto.height() == 50, (p.widget["semplice"]._foto.width(), p.widget["semplice"]._foto.height()))
+# si sposta a caso, anche sopra un altro componente, e si porta davanti o dietro
+p.seleziona(["palla"])
+p.sposta_selezione(37, 11)
+r2.update()
+controlla("progettista: l'immagine si sposta dove si vuole", (p.form.trova("palla").x, p.form.trova("palla").y) == (127, 101))
+p.ordine(Falso)
+controlla("progettista: porta in secondo piano", p.form.componenti[0].nome == "palla")
+r2.destroy()
+
+errori = [n per n, ok in esiti se non ok]
+stampa(f"\n{lunghezza_di(esiti) - lunghezza_di(errori)}/{lunghezza_di(esiti)} controlli riusciti")
+se errori:
+    stampa("ERRORI:", errori)
+    sys.exit(1)

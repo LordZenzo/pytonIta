@@ -85,7 +85,13 @@ TIPI = {
                                 "visibile_larghezza": ("numero", 0, "Scorrevole: larghezza visibile nel programma (0 = tutta)"),
                                 "visibile_altezza": ("numero", 0, "Scorrevole: altezza visibile nel programma (0 = tutta)")}),
     "Immagine": dict(classe_tk="Etichetta", modulo="tk", larghezza=120, altezza=90, icona="🖼",
-                     proprieta={"file": ("file", "", "File immagine (relativo al progetto)")}),
+                     proprieta={"file": ("file", "", "File immagine (relativo al progetto)"),
+                                "modo": ("scelta:adatta,riempi,stira,originale,mosaico", "adatta",
+                                         "Come sta nello spazio: adatta (in proporzione, mai ingrandita), riempi (in proporzione, tagliando i bordi), stira (deformandola), originale (misura vera, centrata), mosaico (si ripete)"),
+                                "rotazione": ("numero", 0, "Rotazione in gradi (senso orario)"),
+                                "specchio": ("scelta:nessuno,orizzontale,verticale,entrambi", "nessuno", "Specchio"),
+                                "opacita": ("numero", 100, "Opacità (100 = piena, 0 = invisibile)"),
+                                "al_clic": ("evento", "", "Evento: clic")}),
     "Separatore": dict(classe_tk="Separatore", modulo="tema", larghezza=200, altezza=4, icona="─",
                        proprieta={"orientamento": ("scelta:orizzontale,verticale", "orizzontale", "Orientamento")}),
 }
@@ -168,6 +174,14 @@ PROPRIETA_LAYOUT = {"layout": ("scelta:libero,griglia,riga,colonna", "libero", "
                     "margine": ("numero", 10, "Margine interno"),
                     "spazio": ("numero", 6, "Spazio tra le celle")}
 PROPRIETA_LAYOUT_DIPENDENTI = ("colonne", "righe", "margine", "spazio")      # compaiono solo con il layout a griglia
+# proprietà di ogni componente visibile: suggerimento (fumetto), visibile, bloccato (solo nel progettista) e gli eventi del mouse
+EVENTI_MOUSE = (("al_entra", "<Enter>", "il mouse entra nel componente"), ("al_esce", "<Leave>", "il mouse esce dal componente"),
+                ("al_clic_destro", "<Button-3>", "clic con il tasto destro"), ("al_doppio_clic", "<Double-Button-1>", "doppio clic"))
+PROPRIETA_ISTANZA = {"suggerimento": ("testo", "", "Suggerimento: il fumetto che compare tenendo fermo il mouse sopra"),
+                     "visibile": ("si_no", Vero, "Visibile nel programma (nel progettista si vede sempre)"),
+                     "bloccato": ("si_no", Falso, "Bloccato: nel progettista non si sposta né si ridimensiona per sbaglio")}
+per _chiave, _sequenza, _testo in EVENTI_MOUSE:
+    PROPRIETA_ISTANZA[_chiave] = ("evento", "", f"Evento: {_testo}")
 PROPRIETA_FRECCE = ("minimo", "massimo", "passo", "decimali")                # compaiono solo se il campo di testo ha le frecce su/giù
 
 
@@ -292,6 +306,8 @@ definisci proprieta_di(tipo_):
     p = dict(TIPI[tipo_]["proprieta"])
     se e_visivo(tipo_):
         p["ancoraggio"] = ("ancoraggio", "sa", "Si aggancia ai bordi")
+        per k, v in PROPRIETA_ISTANZA.items():
+            p.setdefault(k, v)
     altrimenti:
         ritorna p
     se tipo_ non in ("Riquadro", "Schede", "Tela", "Separatore", "Immagine", "BarraProgresso", "Albero", "BarraNavigazione", "Grafico", "MenuModerno"):
@@ -897,9 +913,16 @@ definisci usa_scorrevole(form):
     ritorna any(c.tipo == "Riquadro" e c.valori.get("scorrevole") per c in form.componenti)
 
 
+definisci immagine_con_effetti(c):
+    """True se un'Immagine ha una modalità, una rotazione, uno specchio o un'opacità diversi dai predefiniti (li fa trasparenza.pit)."""
+    v = c.valori
+    ritorna c.tipo == "Immagine" e ((v.get("modo") o "adatta") != "adatta" o bool(_num(v.get("rotazione"), 0)) o (v.get("specchio") o "nessuno") != "nessuno"
+                                    o _num(v.get("opacita"), 100) != 100)
+
+
 definisci usa_trasparenza(form):
-    """True se una etichetta è trasparente (serve trasparenza.pit nel progetto)."""
-    ritorna any(e_trasparente(c) per c in form.componenti)
+    """True se una etichetta o un'immagine è trasparente o ha effetti (serve trasparenza.pit nel progetto)."""
+    ritorna any(e_trasparente(c) o immagine_con_effetti(c) per c in form.componenti)
 
 
 definisci usa_stili_ttk(form):
@@ -1003,6 +1026,8 @@ definisci genera_ui(form):
         r.append("da tkinter importa ttk")
     se usa_trasparenza(form):
         r.append("importa trasparenza")
+    se usa_comuni(form):
+        r.append("importa comuni")
     se usa_stampa(form):
         r.append("importa stampante")
     r.append("")
@@ -1154,7 +1179,7 @@ definisci font_tk(testo_):
 # componenti il cui sfondo, se non è scelto (o è «trasparente»), è quello di ciò che c'è dietro: il Riquadro che li contiene o la finestra
 TRASPARENTI = ("Etichetta", "CasellaSelezione", "PulsanteOpzione", "Immagine")
 TRASPARENTE = "trasparente"
-TRASPARENZA_VERA = ("Etichetta", "CasellaSelezione", "PulsanteOpzione")        # lasciano vedere davvero quello che c'è sotto (modulo trasparenza.pit)
+TRASPARENZA_VERA = ("Etichetta", "CasellaSelezione", "PulsanteOpzione", "Immagine")        # lasciano vedere davvero quello che c'è sotto (modulo trasparenza.pit)
 
 
 definisci e_trasparente(c):
@@ -1536,10 +1561,23 @@ definisci _codice_componente(c, form=Nessuno):
         per i, nome_pagina in enumera(tipo_lista(v.get("pagine", [])) o ["Pagina 1"]):
             r.append(f"{ind}{nome_att}_pagina{i + 1} = tk.Riquadro({nome_att})")
             r.append(f"{ind}{nome_att}.add({nome_att}_pagina{i + 1}, text={_lit(nome_pagina)})")
+    altrimenti_se c.tipo == "Immagine" e e_trasparente(c):
+        base_, strati_ = strati_sotto(form, c)
+        opzioni = [f"file={_lit((v.get('file') o '').strip())}", f"modo={_lit(v.get('modo') o 'adatta')}", f"rotazione={_num(v.get('rotazione'), 0)}",
+                   f"specchio={_lit(v.get('specchio') o 'nessuno')}", f"opacita={_num(v.get('opacita'), 100)}", f"base={_lit(base_)}", f"strati={_lit(strati_)}",
+                   "cartella=se_stesso.cartella"]
+        se gestore("al_clic"):
+            opzioni.append(f"comando={gestore('al_clic')}")
+        r.append(f"{ind}{nome_att} = trasparenza.ImmagineTrasparente(radice, {', '.join(opzioni)})")
     altrimenti_se c.tipo == "Immagine":
         r.append(f"{ind}{nome_att} = {cl}(radice{', ' + ', '.join(opz) se opz altrimenti ''})")
         se v.get("file"):
-            r.append(f"{ind}se_stesso.carica_immagine({nome_att}, {_lit(v['file'])}, {c.larghezza}, {c.altezza})")
+            extra = ""
+            se immagine_con_effetti(c):
+                extra = f", {_lit(v.get('modo') o 'adatta')}, {_num(v.get('rotazione'), 0)}, {_lit(v.get('specchio') o 'nessuno')}, {_num(v.get('opacita'), 100)}"
+            r.append(f"{ind}se_stesso.carica_immagine({nome_att}, {_lit(v['file'])}, {c.larghezza}, {c.altezza}{extra})")
+        se gestore("al_clic"):
+            r.append(f"{ind}{nome_att}.associa('<Button-1>', {gestore('al_clic')})")
     altrimenti_se c.tipo == "Separatore":
         r.append(f"{ind}{nome_att} = {cl}(radice, orient={_lit('horizontal' se v['orientamento'] == 'orizzontale' altrimenti 'vertical')})")
     altrimenti_se c.tipo == "BarraMenu":
@@ -1591,9 +1629,30 @@ definisci _codice_componente(c, form=Nessuno):
         r.append(f"{ind}{nome_att}.posiziona(x={x_}, y={y_}, width={w_}, height={h_})")
     altrimenti:
         r.append(f"{ind}{nome_att}.posiziona({_geometria(c, form)})")
+    r.extend(_codice_istanza(c, nome_att, ind, gestore))
     se c.genitore:
         padre = padre_codice(c)
         r = [_riga_nel_padre(riga, cl, padre) per riga in r]
+    ritorna r
+
+
+definisci usa_comuni(form):
+    """True se un componente ha un suggerimento (serve comuni.pit nel progetto)."""
+    ritorna any(e_visivo(c.tipo) e (c.valori.get("suggerimento") o "").strip() per c in form.componenti)
+
+
+definisci _codice_istanza(c, nome_att, ind, gestore):
+    """Le righe per suggerimento, visibilità ed eventi del mouse di un componente (dopo che è stato posizionato)."""
+    v = c.valori
+    r = []
+    se e_visivo(c.tipo) e (v.get("suggerimento") o "").strip():
+        r.append(f"{ind}comuni.suggerisci({nome_att}, {_lit(v['suggerimento'].strip())})")
+    per chiave, sequenza, _ in EVENTI_MOUSE:
+        se e_visivo(c.tipo) e gestore(chiave):
+            r.append(f"{ind}{nome_att}.associa({_lit(sequenza)}, {gestore(chiave)}, '+')")
+    se e_visivo(c.tipo) e v.get("visibile") è Falso:
+        r.append(f"{ind}{nome_att}._nascosto = Vero")
+        r.append(f"{ind}{nome_att}.place_forget()")
     ritorna r
 
 
@@ -1632,9 +1691,14 @@ definisci genera_ui_completa(form):
         codice = codice[:punto] + aiuto_icone + codice[punto:]
     se any(c.tipo == "Immagine" per c in form.componenti):
         aiuto = '''
-    definisci carica_immagine(se_stesso, etichetta, file, larghezza, altezza):
+    definisci carica_immagine(se_stesso, etichetta, file, larghezza, altezza, modo="adatta", rotazione=0, specchio="nessuno", opacita=100):
         """Mostra un'immagine ridimensionata dentro un'etichetta."""
         percorso = file se os.path.isabs(file) altrimenti os.path.join(se_stesso.cartella, file)
+        se modo != "adatta" o rotazione o specchio != "nessuno" o opacita != 100:
+            foto = trasparenza.mostra_immagine(etichetta, percorso, larghezza, altezza, modo, rotazione, specchio, opacita)
+            se foto è non Nessuno:
+                se_stesso.immagini.append(foto)
+            ritorna
         prova:
             da PIL importa Image, ImageTk
             img = Image.open(percorso)
@@ -1823,6 +1887,8 @@ definisci salva_form(form, cartella):
         copia_menu(cartella, scritti)
     se usa_trasparenza(form):
         moduli_modelli.copia(cartella, "trasparenza", scritti)
+    se usa_comuni(form):
+        moduli_modelli.copia(cartella, "comuni", scritti)
     se usa_stampa(form):
         copia_stampante(cartella, scritti)
     se os.path.exists(p["logica"]):

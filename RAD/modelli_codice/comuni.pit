@@ -1,0 +1,119 @@
+"""Proprietà comuni a tutti i componenti di una finestra: il suggerimento (fumetto che compare tenendo fermo il mouse).
+Questo file lo crea PitStudio nel progetto quando un componente ha un «Suggerimento».
+
+    da comuni importa suggerisci
+
+    suggerisci(se_stesso.pulsante1, "Salva il file")
+"""
+VERSIONE_MODULO = 1
+importa tkinter come tk
+
+
+definisci _ha_fuoco(widget):
+    prova:
+        ritorna widget.focus_displayof() è non Nessuno
+    eccetto (tk.TclError, KeyError):
+        ritorna Vero
+
+
+definisci _sopra(widget, finestra):
+    """True se il puntatore sta davvero sul widget (o su una sua parte), non coperto da altre finestre."""
+    prova:
+        sotto = widget.winfo_containing(*widget.winfo_pointerxy())
+    eccetto (tk.TclError, KeyError):
+        ritorna Falso
+    se sotto è Nessuno:
+        ritorna Falso
+    nome, base = str(sotto), str(widget)
+    ritorna (nome == base o nome.startswith(base.rstrip(".") + ".")) e non nome.startswith(str(finestra))
+
+
+definisci sorveglia_fumetto(finestra, widget, chiudi, intervallo=120):
+    """Un fumetto non deve restare appeso: il solo «il mouse è uscito» non arriva se la finestra si sposta, si rimpicciolisce o perde il fuoco, o se
+    un'altra finestra ci passa sopra. Si controlla a intervalli e in quei casi si chiama `chiudi`."""
+    definisci posizione():
+        cima = widget.winfo_toplevel()
+        ritorna (widget.winfo_rootx(), widget.winfo_rooty(), cima.winfo_rootx(), cima.winfo_rooty(), cima.winfo_width(), cima.winfo_height())
+
+    prova:
+        partenza, fuoco, sopra = posizione(), _ha_fuoco(widget), _sopra(widget, finestra)
+    eccetto tk.TclError:
+        ritorna
+    attesa = []
+
+    definisci controlla():
+        prova:
+            via = (non widget.winfo_viewable() o posizione() != partenza o (fuoco e non _ha_fuoco(widget)) o (sopra e non _sopra(widget, finestra)))
+        eccetto tk.TclError:
+            via = Vero
+        se via:
+            chiudi()
+        altrimenti:
+            attesa[:] = [finestra.after(intervallo, controlla)]
+
+    definisci alla_fine(evento):
+        se evento.widget è finestra e attesa:
+            prova:
+                finestra.after_cancel(attesa.pop())
+            eccetto tk.TclError:
+                passa
+
+    finestra.bind("<Destroy>", alla_fine, add="+")
+    attesa.append(finestra.after(intervallo, controlla))
+
+
+classe Suggerimento:
+    """Il fumetto: compare dopo mezzo secondo e sparisce quando il mouse esce, si preme un tasto, la finestra si sposta o perde il fuoco."""
+
+    definisci __inizializza__(se_stesso, componente, testo, ritardo=500):
+        se_stesso.componente = componente
+        se_stesso.testo = testo
+        se_stesso.ritardo = ritardo
+        se_stesso._attesa = Nessuno
+        se_stesso._finestra = Nessuno
+        componente.bind("<Enter>", se_stesso._entra, add="+")
+        componente.bind("<Leave>", se_stesso._esce, add="+")
+        componente.bind("<ButtonPress>", se_stesso._esce, add="+")
+        componente.bind("<Destroy>", se_stesso._esce, add="+")
+
+    definisci _entra(se_stesso, evento=Nessuno):
+        se_stesso._esce()
+        se se_stesso.testo:
+            se_stesso._attesa = se_stesso.componente.after(se_stesso.ritardo, se_stesso._mostra)
+
+    definisci _mostra(se_stesso):
+        se_stesso._attesa = Nessuno
+        se_stesso._esce()          # mai due fumetti dello stesso componente: il primo resterebbe appeso
+        prova:
+            x = se_stesso.componente.winfo_pointerx() + 12
+            y = se_stesso.componente.winfo_pointery() + 16
+            finestra = tk.Toplevel(se_stesso.componente)
+            finestra.wm_overrideredirect(Vero)
+            finestra.wm_geometry(f"+{x}+{y}")
+            tk.Label(finestra, text=se_stesso.testo, background="#ffffe1", foreground="#000000", relief="solid", borderwidth=1,
+                     justify="left", padx=4, pady=2, wraplength=360).pack()
+            se_stesso._finestra = finestra
+            sorveglia_fumetto(finestra, se_stesso.componente, se_stesso._esce)
+        eccetto tk.TclError:
+            se_stesso._finestra = Nessuno
+
+    definisci _esce(se_stesso, evento=Nessuno):
+        se se_stesso._attesa è non Nessuno:
+            prova:
+                se_stesso.componente.after_cancel(se_stesso._attesa)
+            eccetto tk.TclError:
+                passa
+            se_stesso._attesa = Nessuno
+        se se_stesso._finestra è non Nessuno:
+            prova:
+                se_stesso._finestra.destroy()
+            eccetto tk.TclError:
+                passa
+            se_stesso._finestra = Nessuno
+
+
+definisci suggerisci(componente, testo, ritardo=500):
+    """Dà un suggerimento (fumetto) al componente. Con testo vuoto non fa niente."""
+    se non testo:
+        ritorna Nessuno
+    ritorna Suggerimento(componente, testo, ritardo)

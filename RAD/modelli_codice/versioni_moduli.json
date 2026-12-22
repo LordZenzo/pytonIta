@@ -8,8 +8,8 @@
   "impronta": "76dfdf2fa77ca78447cdb968dda9fcbe344f1347f8159e3a85e9c1179fde5dac"
  },
  "griglia": {
-  "versione": 1,
-  "impronta": "fc1790ff055fc2fc7e65ca7f45a674ca38905f80a05ca33e6613ad6899c1802a"
+  "versione": 2,
+  "impronta": "1819d3bb115f5b1e3e492a680ecd4314022c616b61cb94182511111455e4a144"
  },
  "grafico": {
   "versione": 2,
@@ -28,7 +28,11 @@
   "impronta": "86e2aecc94060ddead9e69e7047bd0b24304c6fde811e79da7df8bcd9e8ccfdd"
  },
  "trasparenza": {
-  "versione": 4,
-  "impronta": "dbb5d868003b60e9c2f76ee8cce39719614b7be645da59b2b7457f00aaefcde3"
+  "versione": 5,
+  "impronta": "48e0bb0c6890fa2c2c394ff28d5561ef6611e97efc2502bce76280527267261f"
+ },
+ "comuni": {
+  "versione": 1,
+  "impronta": "1989c70bcce05232562698c0236409bf1325b086999c7b16b7361078441379e3"
  }
 }
