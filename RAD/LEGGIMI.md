@@ -16,6 +16,10 @@ PitStudio è scritto in pytonIta (file `.pit`) e gira con l'interprete `pitonit`
 | **Assistente AI** | chat con Claude che *usa l'ambiente*: legge e scrive file, modifica il codice, controlla la sintassi, esegue i programmi, apre file, disegna finestre nel progettista, esplora le librerie italiane. Conferme configurabili prima di scrivere/eseguire |
 | **Impostazioni** | tutto è configurabile (Strumenti → Impostazioni): editor, tema (scuro/chiaro + colori personalizzati), esecuzione, AI, scorciatoie. Salvate in `~\.rad\config.json` |
 
+## Novità della 2.55
+
+- **Funzioni e classi si chiudono su una riga sola:** triangolino accanto al numero di riga (▾ chiude, ▸ riapre) o tasto destro: *Chiudi / apri questa funzione*, *Chiudi tutte le funzioni*, *Apri tutto*. Il file non cambia; il blocco si riapre da solo quando ci arrivi con un errore, la ricerca o il debugger.
+
 ## Novità della 2.54
 
 - **Progettista, componente Immagine:** modo (adatta, riempi, stira, originale, mosaico), rotazione, specchio, opacità ed evento clic. Con lo sfondo trasparente (◌) un PNG lascia vedere pulsanti, campi e altre immagini che ha sotto.

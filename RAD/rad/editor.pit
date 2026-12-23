@@ -5,7 +5,7 @@ importa re
 importa tkinter come tk
 da tkinter importa ttk
 
-da rad importa parole, stile, navigazione, api_finestra
+da rad importa parole, stile, navigazione, api_finestra, piegature
 da rad.piattaforma importa FONT_MONO
 
 _RE_TOKEN = re.compile(r"""
@@ -158,6 +158,7 @@ classe Editor(tk.Frame):
         t.bind("<Alt-Down>", lambda evento_tk: se_stesso.sposta_riga(1) o "break")
         t.bind("<Shift-Tab>", lambda evento_tk: se_stesso.riduci_rientro() o "break")
         t.bind("<<Paste>>", se_stesso._incolla)
+        se_stesso.piegature = piegature.Piegature(t, se_stesso._ridisegna_numeri)
 
     definisci applica_impostazioni(se_stesso):
         cfg = se_stesso.config_
@@ -271,6 +272,10 @@ classe Editor(tk.Frame):
         m.add_separator()
         m.add_command(label="Commenta / decommenta", accelerator="Ctrl+/", command=se_stesso.commenta)
         m.add_command(label="Ripulisci il codice", accelerator="Ctrl+Maiusc+L", command=se_stesso.ripulisci_codice)
+        m.add_separator()
+        m.add_command(label="Chiudi / apri questa funzione", command=se_stesso.piega_qui)
+        m.add_command(label="Chiudi tutte le funzioni", command=se_stesso.piegature.chiudi_tutti)
+        m.add_command(label="Apri tutto", command=se_stesso.piegature.apri_tutti)
         prova:
             m.configure(background=c["pannello"], foreground=c["primo_piano"], activebackground=c["accento"], activeforeground="#ffffff")
         eccetto (tk.TclError, KeyError):
@@ -600,7 +605,9 @@ classe Editor(tk.Frame):
             se_stesso.num.configure(width=0)
             ritorna
         cifre = lunghezza_di(tipo_testo(se_stesso._righe_totali()))
-        se_stesso.num.configure(width=max(3, cifre) * 9 + 22)
+        se_stesso.num.configure(width=max(3, cifre) * 9 + 36)
+        c_piega = se_stesso.piegature.chiusi()
+        blocchi = se_stesso._blocchi_piegabili()
         corrente = int(se_stesso.t.index("insert").split(".")[0])
         i = se_stesso.t.index("@0,0")
         mentre Vero:
@@ -610,8 +617,12 @@ classe Editor(tk.Frame):
             y = info[1]
             riga = int(i.split(".")[0])
             colore = c["primo_piano"] se riga == corrente altrimenti c["numeri"]
-            se_stesso.num.create_text(se_stesso.num.winfo_reqwidth() - 8, y, anchor="ne",
+            se_stesso.num.create_text(se_stesso.num.winfo_reqwidth() - 20, y, anchor="ne",
                                       text=tipo_testo(riga), fill=colore, font=se_stesso.carattere)
+            se riga in blocchi:          # ▸ chiuso, ▾ si può chiudere (sulla riga del «definisci», anche se l'intestazione va a capo)
+                chiuso = blocchi[riga] in c_piega
+                se_stesso.num.create_text(se_stesso.num.winfo_reqwidth() - 9, y, anchor="n", text="▸" se chiuso altrimenti "▾",
+                                          fill=c["primo_piano"] se chiuso altrimenti c["numeri"], font=se_stesso.carattere)
             se riga in se_stesso._righe_errore:
                 se_stesso.num.create_oval(4, y + 3, 12, y + 11, fill=c["errore"], outline="")
             se riga in se_stesso.punti_arresto:
@@ -620,9 +631,27 @@ classe Editor(tk.Frame):
                 se_stesso.num.create_oval(3, y + 2, 13, y + 12, fill=colore_punto, outline="#ffffff")
             se riga == se_stesso.riga_debug:
                 se_stesso.num.create_text(15, y, anchor="nw", text="▶", fill="#d99a00", font=(se_stesso.carattere[0], max(7, se_stesso.carattere[1] - 2)))
-            i = se_stesso.t.index(f"{i}+1line")
+            i = se_stesso.t.index(f"{c_piega[riga][1] + 1}.0" se riga in c_piega altrimenti f"{i}+1line")
             se se_stesso.t.compare(i, ">=", "end-1c") e se_stesso.t.dlineinfo(i) è Nessuno:
                 interrompi
+
+    # ------------------------------------------------------------ funzioni e classi chiudibili
+    definisci _blocchi_piegabili(se_stesso):
+        """{riga del «definisci»: riga in cui finisce l'intestazione} dei blocchi che si possono chiudere. Si tiene finché il testo non cambia."""
+        testo_ = se_stesso.contenuto()
+        se testo_ != getattr(se_stesso, "_testo_blocchi", Nessuno):
+            se_stesso._testo_blocchi = testo_
+            se_stesso._righe_piegabili = {testa: fine per testa, (fine, _) in piegature.trova_blocchi(testo_).items()} se lunghezza_di(testo_) < 600000 altrimenti {}
+        ritorna se_stesso._righe_piegabili
+
+    definisci piega_qui(se_stesso, riga=Nessuno):
+        """Chiude o riapre la funzione (o classe) della riga; senza riga, quella del cursore."""
+        riga = riga o se_stesso.riga_cursore()
+        blocchi = se_stesso.piegature.blocchi()
+        per testa, (fine_testa, _) in blocchi.items():
+            se fine_testa == riga:
+                riga = testa
+        ritorna se_stesso.piegature.alterna(riga)
 
     # ------------------------------------------------------------ colori sintassi
     definisci _programma_evidenziazione(se_stesso):
@@ -1145,9 +1174,13 @@ classe Editor(tk.Frame):
 
     # ------------------------------------------------------------ debugger
     definisci _clic_margine(se_stesso, evento_tk):
-        """Un clic sul margine dei numeri di riga mette o toglie un punto di arresto."""
+        """Un clic sul triangolino chiude o riapre la funzione; altrove sul margine mette o toglie un punto di arresto."""
         indice = se_stesso.t.index(f"@0,{evento_tk.y}")
-        se_stesso.alterna_punto_arresto(int(indice.split(".")[0]))
+        riga = int(indice.split(".")[0])
+        se getattr(evento_tk, "x", 0) >= se_stesso.num.winfo_reqwidth() - 17 e riga in se_stesso._blocchi_piegabili():
+            se_stesso.piega_qui(riga)
+            ritorna
+        se_stesso.alterna_punto_arresto(riga)
 
     definisci alterna_punto_arresto(se_stesso, riga=Nessuno):
         se riga è Nessuno:
@@ -1172,6 +1205,10 @@ classe Editor(tk.Frame):
         d = se_stesso.dettagli_punti.get(riga)
         se c_ e d:
             m.add_command(label="Togli la condizione (resta il punto semplice)", command=lambda: se_stesso.imposta_dettagli_punto(riga, Nessuno))
+        m.add_separator()
+        m.add_command(label="Chiudi / apri questa funzione", command=lambda: se_stesso.piega_qui(riga))
+        m.add_command(label="Chiudi tutte le funzioni", command=se_stesso.piegature.chiudi_tutti)
+        m.add_command(label="Apri tutto", command=se_stesso.piegature.apri_tutti)
         m.tk_popup(evento_tk.x_root, evento_tk.y_root)
 
     definisci modifica_punto_arresto(se_stesso, riga=Nessuno):

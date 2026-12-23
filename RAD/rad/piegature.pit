@@ -1,0 +1,226 @@
+"""Chiudere e aprire le funzioni e le classi nell'editor: il blocco chiuso resta su una riga sola (la sua intestazione).
+
+Le righe nascoste restano nel file: sono solo tolte dalla vista con un'etichetta «elide» del componente di testo (una per blocco, così i blocchi
+chiusi dentro un altro blocco restano chiusi quando si riapre quello esterno)."""
+importa re
+importa tkinter come tk
+
+INTESTAZIONE = re.compile(r"^\s*(?:(?:asincrono|async)\s+)?(?:definisci|classe|def|class)\s+\w")
+PREFISSO = "piega_"
+
+
+definisci _esamina(testo_):
+    """Per ogni riga: (continua la precedente: dentro una stringa o una parentesi aperta, finisce un'intestazione con «:» fuori da tutto)."""
+    righe = []
+    virgolette = ""          # "" oppure le virgolette della stringa ancora aperta
+    profondita = 0
+    per riga in testo_.split("\n"):
+        seguito = bool(virgolette) o profondita > 0
+        ultimo = ""
+        i = 0
+        mentre i < lunghezza_di(riga):
+            ch = riga[i]
+            se virgolette:
+                se ch == "\\":
+                    i += 2
+                altrimenti_se riga.startswith(virgolette, i):
+                    i += lunghezza_di(virgolette)
+                    virgolette = ""
+                    ultimo = '"'
+                altrimenti:
+                    i += 1
+                continua
+            se ch == "#":
+                interrompi
+            se ch in "\"'":
+                virgolette = riga[i:i + 3] se riga[i:i + 3] in ('"""', "'''") altrimenti ch
+                i += lunghezza_di(virgolette)
+                continua
+            se ch in "([{":
+                profondita += 1
+            altrimenti_se ch in ")]}":
+                profondita = max(0, profondita - 1)
+            se non ch.isspace():
+                ultimo = ch
+            i += 1
+        se lunghezza_di(virgolette) == 1 e non riga.endswith("\\"):
+            virgolette = ""          # stringa normale lasciata aperta (si sta ancora scrivendo)
+        righe.append((seguito, ultimo == ":" e profondita == 0 e non virgolette))
+    ritorna righe
+
+
+definisci trova_blocchi(testo_):
+    """{riga dell'intestazione: (riga in cui finisce l'intestazione, ultima riga del corpo)} per funzioni e classi (righe contate da 1)."""
+    righe = testo_.split("\n")
+    esame = _esamina(testo_)
+    rientro = lambda riga: lunghezza_di(riga.expandtabs()) - lunghezza_di(riga.expandtabs().lstrip())
+    blocchi = {}
+    per n, riga in enumera(righe):
+        se esame[n][0] o non INTESTAZIONE.match(riga):
+            continua
+        testa = n
+        mentre testa < lunghezza_di(righe) e non esame[testa][1]:
+            se testa > n e non esame[testa][0]:
+                interrompi
+            testa += 1
+        se testa >= lunghezza_di(righe) o non esame[testa][1]:
+            continua
+        base = rientro(riga)
+        ultima = testa
+        per m in intervallo_di(testa + 1, lunghezza_di(righe)):
+            se esame[m][0]:          # continuazione di stringa o parentesi: fa parte del corpo qualunque sia il rientro
+                ultima = m
+            altrimenti_se non righe[m].strip():
+                continua
+            altrimenti_se rientro(righe[m]) > base:
+                ultima = m
+            altrimenti:
+                interrompi
+        se ultima > testa:
+            blocchi[n + 1] = (testa + 1, ultima + 1)
+    ritorna blocchi
+
+
+classe Piegature:
+    """I blocchi chiusi di un editor (`t` è il componente di testo)."""
+
+    definisci __inizializza__(se_stesso, t, al_cambio):
+        se_stesso.t = t
+        se_stesso.al_cambio = al_cambio          # da chiamare quando si chiude o si apre qualcosa (margine da ridisegnare)
+        se_stesso._numero = 0
+        se_stesso._vedi = t.see
+        t.see = se_stesso._vedi_scoprendo          # andare a una riga nascosta (ricerca, errore, debugger...) la riapre
+        etichetta = "Piegature" + tipo_testo(id(t))
+        t.bind_class(etichetta, "<KeyPress>", se_stesso._alla_pressione)
+        t.bindtags((etichetta,) + t.bindtags())
+        t.bind("<Destroy>", lambda evento: t.unbind_class(etichetta, "<KeyPress>"), add="+")
+
+    # ---- lo stato
+    definisci chiusi(se_stesso):
+        """{riga dell'intestazione: (nome dell'etichetta, ultima riga nascosta)}."""
+        risultato = {}
+        per nome in se_stesso.t.tag_names():
+            se nome.startswith(PREFISSO):
+                intervalli = se_stesso.t.tag_ranges(nome)
+                se intervalli:
+                    inizio = int(tipo_testo(intervalli[0]).split(".")[0])
+                    risultato[inizio] = (nome, int(tipo_testo(intervalli[-1]).split(".")[0]))
+        ritorna risultato
+
+    definisci blocchi(se_stesso):
+        ritorna trova_blocchi(se_stesso.t.get("1.0", "end-1c"))
+
+    definisci blocco_di(se_stesso, riga, blocchi=Nessuno):
+        """L'intestazione del blocco più interno che contiene la riga (o Nessuno)."""
+        blocchi = se_stesso.blocchi() se blocchi è Nessuno altrimenti blocchi
+        dentro = [testa per testa, (fine_testa, ultima) in blocchi.items() se testa <= riga <= ultima]
+        ritorna max(dentro) se dentro altrimenti Nessuno
+
+    # ---- chiudere e aprire
+    definisci chiudi(se_stesso, testa, blocchi=Nessuno, avvisa=Vero):
+        blocchi = se_stesso.blocchi() se blocchi è Nessuno altrimenti blocchi
+        se testa non in blocchi:
+            ritorna Falso
+        fine_testa, ultima = blocchi[testa]
+        t = se_stesso.t
+        se fine_testa in se_stesso.chiusi():
+            ritorna Falso
+        cursore = int(t.index("insert").split(".")[0])
+        se_stesso._numero += 1
+        nome = f"{PREFISSO}{se_stesso._numero}"
+        t.tag_configure(nome, elide=Vero)
+        t.tag_add(nome, f"{fine_testa}.end", f"{ultima}.end")
+        se fine_testa < cursore <= ultima:
+            t.mark_set("insert", f"{fine_testa}.end")
+        se avvisa:
+            se_stesso.al_cambio()
+        ritorna Vero
+
+    definisci apri(se_stesso, riga, avvisa=Vero):
+        """Riapre il blocco chiuso la cui intestazione finisce a `riga`."""
+        chiuso = se_stesso.chiusi().get(riga)
+        se chiuso è Nessuno:
+            ritorna Falso
+        se_stesso.t.tag_delete(chiuso[0])
+        se avvisa:
+            se_stesso.al_cambio()
+        ritorna Vero
+
+    definisci alterna(se_stesso, riga):
+        """Chiude o riapre il blocco della riga: quello che comincia lì, altrimenti quello che la contiene."""
+        se se_stesso.apri(riga):
+            ritorna Vero
+        blocchi = se_stesso.blocchi()
+        testa = riga se riga in blocchi altrimenti se_stesso.blocco_di(riga, blocchi)
+        se testa è Nessuno:
+            ritorna Falso
+        ritorna se_stesso.apri(blocchi[testa][0]) o se_stesso.chiudi(testa, blocchi)
+
+    definisci chiudi_tutti(se_stesso):
+        """Chiude tutte le funzioni (non le classi: così se ne vedono i metodi)."""
+        blocchi = se_stesso.blocchi()
+        righe = se_stesso.t.get("1.0", "end-1c").split("\n")
+        per testa in sorted(blocchi, reverse=Vero):
+            se non re.match(r"^\s*(classe|class)\b", righe[testa - 1]):
+                se_stesso.chiudi(testa, blocchi, avvisa=Falso)
+        se_stesso.al_cambio()
+
+    definisci apri_tutti(se_stesso):
+        per nome, _ in list(se_stesso.chiusi().values()):
+            se_stesso.t.tag_delete(nome)
+        se_stesso.al_cambio()
+
+    # ---- riaprire da soli quando serve
+    definisci scopri(se_stesso, indice):
+        """Riapre tutti i blocchi che nascondono la posizione indicata."""
+        t = se_stesso.t
+        nascosti = [nome per nome in t.tag_names(indice) se nome.startswith(PREFISSO)]
+        per nome in nascosti:
+            t.tag_delete(nome)
+        se nascosti:
+            se_stesso.al_cambio()
+        ritorna bool(nascosti)
+
+    definisci _nascosta(se_stesso, riga):
+        """(intestazione, ultima riga) del blocco chiuso che nasconde la riga, oppure Nessuno."""
+        per testa, (_, ultima) in se_stesso.chiusi().items():
+            se testa < riga <= ultima:
+                ritorna testa, ultima
+        ritorna Nessuno
+
+    definisci _riga(se_stesso, indice):
+        ritorna int(se_stesso.t.index(indice).split(".")[0])
+
+    definisci _vedi_scoprendo(se_stesso, indice):
+        riga = se_stesso._riga(indice)
+        mentre se_stesso._nascosta(riga):
+            se_stesso.apri(se_stesso._nascosta(riga)[0])
+        se_stesso._vedi(indice)
+
+    definisci _alla_pressione(se_stesso, evento):
+        """Non si scrive né si cancella alla cieca: se il tasto toccherebbe righe nascoste, prima si riapre il blocco.
+        Le frecce destra e sinistra saltano il blocco chiuso."""
+        t = se_stesso.t
+        chiusi = se_stesso.chiusi()
+        se non chiusi:
+            ritorna Nessuno
+        tasto = evento.keysym
+        riga = se_stesso._riga("insert")
+        se tasto == "Right" e non evento.state & 0x5 e riga in chiusi e t.compare("insert", "==", f"{riga}.end"):
+            t.mark_set("insert", f"{chiusi[riga][1] + 1}.0")
+            t.see("insert")
+            ritorna "break"
+        se tasto == "Left" e non evento.state & 0x5 e t.compare("insert", "==", f"{riga}.0"):
+            per testa, (_, ultima) in chiusi.items():
+                se ultima == riga - 1:
+                    t.mark_set("insert", f"{testa}.end")
+                    ritorna "break"
+        se tasto in ("BackSpace", "Delete") e non t.tag_ranges("sel"):
+            posizione = "insert-1c" se tasto == "BackSpace" altrimenti "insert"
+            se se_stesso.scopri(posizione):
+                ritorna "break"
+        altrimenti_se tasto in ("Return", "KP_Enter"):
+            se_stesso.scopri("insert")
+        altrimenti_se evento.char e evento.char.isprintable() e se_stesso._nascosta(riga):
+            se_stesso.apri(se_stesso._nascosta(riga)[0])
+        ritorna Nessuno

@@ -99,3 +99,9 @@ Per un'idea su un pezzo di codice: seleziona il testo e usa *Strumenti → Chied
 - Il **clic destro** nell'editor apre un menu con tutti questi comandi.
 
 Le voci sono anche nel menu *Modifica*. Le scorciatoie si cambiano in *Strumenti → Impostazioni*.
+
+## Chiudere e aprire le funzioni
+
+Accanto al numero di riga di ogni **funzione** e **classe** c'è un triangolino: **▾** chiude il blocco (resta la sola riga del `definisci`), **▸** lo riapre. Le stesse voci sono nel menu del tasto destro, sul codice e sul margine: *Chiudi / apri questa funzione* (quella in cui si trova il cursore), *Chiudi tutte le funzioni* (le classi restano aperte, così se ne vedono i metodi) e *Apri tutto*.
+
+Il file non cambia: le righe sono solo nascoste, e i numeri di riga restano quelli veri (dopo una riga chiusa «saltano»). Un blocco si riapre da solo quando ci si va: errore, ricerca, «Vai alla definizione», debugger. Le frecce destra e sinistra lo saltano; Canc e Backspace sul bordo prima lo riaprono, così non si cancella alla cieca. Se selezioni e cancelli un tratto che contiene un blocco chiuso, le righe nascoste vengono cancellate con il resto (**Ctrl+Z** le rimette).
